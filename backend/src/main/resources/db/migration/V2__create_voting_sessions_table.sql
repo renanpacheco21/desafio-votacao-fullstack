@@ -15,7 +15,10 @@ CREATE TABLE voting_sessions (
                                      CHECK (ends_at > starts_at),
 
                                  CONSTRAINT chk_voting_sessions_status
-                                     CHECK (status IN ('NOT_STARTED', 'OPEN', 'CLOSED'))
+                                     CHECK (status IN ('NOT_STARTED', 'OPEN', 'CLOSED')),
+
+                                 CONSTRAINT uq_voting_sessions_id_agenda
+                                     UNIQUE (id, agenda_id)
 );
 
 CREATE UNIQUE INDEX uq_voting_sessions_one_open_per_agenda
