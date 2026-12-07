@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface VotingSessionRepository extends JpaRepository<VotingSession, UUID> {
 
+    boolean existsByAgendaId(UUID agendaId);
+
 }

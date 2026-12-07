@@ -1,4 +1,3 @@
-
 package com.db.assemblyvoting.votingagenda.dto;
 
 import jakarta.validation.constraints.NotBlank;

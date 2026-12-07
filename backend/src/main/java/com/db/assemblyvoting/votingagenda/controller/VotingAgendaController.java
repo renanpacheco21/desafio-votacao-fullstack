@@ -1,8 +1,8 @@
-
 package com.db.assemblyvoting.votingagenda.controller;
 
 import com.db.assemblyvoting.common.dto.PageResponse;
 import com.db.assemblyvoting.votingagenda.dto.CreateVotingAgendaRequest;
+import com.db.assemblyvoting.votingagenda.dto.UpdateVotingAgendaRequest;
 import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
 import com.db.assemblyvoting.votingagenda.service.VotingAgendaService;
 import jakarta.validation.Valid;
@@ -58,6 +58,21 @@ public class VotingAgendaController {
         );
 
         return votingAgendaService.getAllAgendas(pageable);
+    }
+
+    @PutMapping("/{id}")
+    public VotingAgendaResponse updateAgenda(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateVotingAgendaRequest request) {
+
+        return votingAgendaService.updateAgenda(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAgenda(@PathVariable UUID id) {
+
+        votingAgendaService.deleteAgenda(id);
     }
 
 }

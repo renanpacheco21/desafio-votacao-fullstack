@@ -1,0 +1,2 @@
+ALTER TABLE voting_agendas
+ADD COLUMN updated_at TIMESTAMP WITH TIME ZONE;

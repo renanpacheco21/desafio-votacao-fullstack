@@ -8,6 +8,7 @@ public record VotingAgendaResponse(
         UUID id,
         String title,
         String description,
-        Instant createdAt
+        Instant createdAt,
+        Instant updatedAt
 ) {
 }
