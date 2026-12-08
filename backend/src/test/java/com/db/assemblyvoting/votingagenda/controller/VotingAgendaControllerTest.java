@@ -1,0 +1,339 @@
+package com.db.assemblyvoting.votingagenda.controller;
+
+import com.db.assemblyvoting.common.constants.ErrorMessages;
+import com.db.assemblyvoting.exception.GlobalExceptionHandler;
+import com.db.assemblyvoting.exception.ResourceNotFoundException;
+import com.db.assemblyvoting.votingagenda.dto.CreateVotingAgendaRequest;
+import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
+import com.db.assemblyvoting.votingagenda.service.VotingAgendaService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(VotingAgendaController.class)
+@Import(GlobalExceptionHandler.class)
+@DisplayName("Voting Agenda Controller Tests")
+class VotingAgendaControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private VotingAgendaService votingAgendaService;
+
+    @Test
+    @DisplayName("Should return 201 when creating a voting agenda successfully")
+    void shouldReturnCreatedWhenCreatingVotingAgendaSuccessfully() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+        var createdAt = Instant.parse("2026-12-07T12:00:00Z");
+
+        var request = new CreateVotingAgendaRequest(
+                "Pauta geral título",
+                "Descrição da pauta e votação"
+        );
+
+        var response = new VotingAgendaResponse(
+                agendaId,
+                request.title(),
+                request.description(),
+                createdAt,
+                null
+        );
+
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(agendaId.toString()))
+                .andExpect(jsonPath("$.title").value(request.title()))
+                .andExpect(jsonPath("$.description").value(request.description()));
+
+        var captor = ArgumentCaptor.forClass(CreateVotingAgendaRequest.class);
+        verify(votingAgendaService).createAgenda(captor.capture());
+
+        var capturedRequest = captor.getValue();
+        assertThat(capturedRequest.title()).isEqualTo(request.title());
+        assertThat(capturedRequest.description()).isEqualTo(request.description());
+    }
+
+    @Test
+    @DisplayName("Should return 400 when the agenda title is empty")
+    void shouldReturnBadRequestWhenTitleIsBlank() throws Exception {
+
+        var request = new CreateVotingAgendaRequest(
+                "",
+                "Descrição da pauta"
+        );
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(votingAgendaService);
+    }
+
+    @Test
+    @DisplayName("Should return 400 when title exceeds 200 characters")
+    void shouldReturnBadRequestWhenTitleExceedsMaximumLength() throws Exception {
+
+        var request = new CreateVotingAgendaRequest(
+                "A".repeat(201),
+                "Descrição da pauta"
+        );
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(votingAgendaService);
+    }
+
+    @Test
+    @DisplayName("Should return 400 when title has space character only")
+    void shouldReturnBadRequestWhenTitleHasSpaceOnly() throws Exception {
+
+        var request = new CreateVotingAgendaRequest(
+                " ",
+                "Descrição da pauta"
+        );
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(votingAgendaService);
+    }
+
+    @Test
+    @DisplayName("Should return 400 when description exceeds 5000 characters")
+    void shouldReturnBadRequestWhenDescriptionExceedsMaximumLength() throws Exception {
+
+        var request = new CreateVotingAgendaRequest(
+                "Titulo da pauta",
+                "D".repeat(5001)
+        );
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(votingAgendaService);
+    }
+
+    @Test
+    @DisplayName("Should return 201 when title has 200 and description has 5000 characters")
+    void shouldReturnCreatedWhenTitleAndDescriptionAreAtMaximumLength() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+        var createdAt = Instant.parse("2026-12-07T12:00:00Z");
+
+        var request = new CreateVotingAgendaRequest(
+                "T".repeat(200),
+                "D".repeat(5000)
+        );
+
+        var response = new VotingAgendaResponse(
+                agendaId,
+                request.title(),
+                request.description(),
+                createdAt,
+                null
+        );
+
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(agendaId.toString()))
+                .andExpect(jsonPath("$.title").value(request.title()))
+                .andExpect(jsonPath("$.description").value(request.description()));
+    }
+
+    @Test
+    @DisplayName("Should return 201 when description is null")
+    void shouldReturnCreatedWhenDescriptionIsNull() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+        var createdAt = Instant.parse("2026-12-07T12:00:00Z");
+
+        var request = new CreateVotingAgendaRequest(
+                "T".repeat(200),
+                null
+        );
+
+        var response = new VotingAgendaResponse(
+                agendaId,
+                request.title(),
+                request.description(),
+                createdAt,
+                null
+        );
+
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(agendaId.toString()))
+                .andExpect(jsonPath("$.title").value(request.title()))
+                .andExpect(jsonPath("$.description").value(request.description()));
+    }
+
+    @Test
+    @DisplayName("Should capture the original title and description sent to the service")
+    void shouldSendOriginalTitleAndDescriptionToServiceWhenCreatingVotingAgenda() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+        var createdAt = Instant.parse("2026-12-07T12:00:00Z");
+
+        var request = new CreateVotingAgendaRequest(
+                " Pauta geral título com espaço ",
+                "Descrição da pauta e votação"
+        );
+
+        var response = new VotingAgendaResponse(
+                agendaId,
+                request.title(),
+                request.description(),
+                createdAt,
+                null
+        );
+
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/agendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(agendaId.toString()))
+                .andExpect(jsonPath("$.title").value(request.title()))
+                .andExpect(jsonPath("$.description").value(request.description()));
+
+        var captor = ArgumentCaptor.forClass(CreateVotingAgendaRequest.class);
+        verify(votingAgendaService, times(1)).createAgenda(captor.capture());
+
+        var capturedRequest = captor.getValue();
+        assertThat(capturedRequest.title()).isEqualTo(request.title());
+        assertThat(capturedRequest.description()).isEqualTo(request.description());
+    }
+
+    @Test
+    @DisplayName("Should return 200 when voting agenda exists")
+    void shouldReturnOkWhenVotingAgendaExists() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+        var createdAt = Instant.parse("2026-12-07T12:00:00Z");
+
+        var response = new VotingAgendaResponse(
+                agendaId,
+                "Pauta geral",
+                "Descrição da pauta",
+                createdAt,
+                null
+        );
+
+        when(votingAgendaService.getAgendaById(agendaId))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/agendas/{id}", agendaId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(agendaId.toString()))
+                .andExpect(jsonPath("$.title").value(response.title()))
+                .andExpect(jsonPath("$.description").value(response.description()))
+                .andExpect(jsonPath("$.createdAt").value(createdAt.toString()));
+    }
+
+    @Test
+    @DisplayName("Should return 404 when voting agenda does not exist")
+    void shouldReturnNotFoundWhenVotingAgendaDoesNotExist() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+
+        when(votingAgendaService.getAgendaById(agendaId))
+                .thenThrow(new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/agendas/{id}", agendaId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+        verify(votingAgendaService, times(1)).getAgendaById(agendaId);
+    }
+
+    @Test
+    @DisplayName("Should pass the correct UUID to the service")
+    void shouldPassCorrectUUIDToServiceWhenGettingVotingAgenda() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+        var createdAt = Instant.parse("2026-12-07T12:00:00Z");
+
+        var response = new VotingAgendaResponse(
+                agendaId,
+                "Pauta geral",
+                "Descrição da pauta",
+                createdAt,
+                null
+        );
+
+        when(votingAgendaService.getAgendaById(any(UUID.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/agendas/{id}", agendaId))
+                .andExpect(status().isOk());
+
+        var captor = ArgumentCaptor.forClass(UUID.class);
+
+        verify(votingAgendaService).getAgendaById(captor.capture());
+
+        assertThat(captor.getValue()).isEqualTo(agendaId);
+    }
+
+    @Test
+    @DisplayName("Should return 400 when UUID is malformed")
+    void shouldReturnBadRequestWhenUUIDIsMalformed() throws Exception {
+
+        mockMvc.perform(get("/api/v1/agendas/{id}", "invalid-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(votingAgendaService);
+    }
+}
