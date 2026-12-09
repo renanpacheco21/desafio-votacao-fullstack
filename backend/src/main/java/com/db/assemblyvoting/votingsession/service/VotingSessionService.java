@@ -1,0 +1,61 @@
+package com.db.assemblyvoting.votingsession.service;
+
+import com.db.assemblyvoting.common.constants.ErrorMessages;
+import com.db.assemblyvoting.exception.ResourceConflictException;
+import com.db.assemblyvoting.exception.ResourceNotFoundException;
+import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
+import com.db.assemblyvoting.votingsession.dto.OpenVotingSessionRequest;
+import com.db.assemblyvoting.votingsession.dto.VotingSessionResponse;
+import com.db.assemblyvoting.votingsession.enums.VotingSessionStatus;
+import com.db.assemblyvoting.votingsession.model.VotingSession;
+import com.db.assemblyvoting.votingsession.repository.VotingSessionRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class VotingSessionService {
+
+    private final VotingSessionRepository votingSessionRepository;
+    private final VotingAgendaRepository votingAgendaRepository;
+
+    public VotingSessionResponse openVotingSession(UUID agendaId, OpenVotingSessionRequest request) {
+        var agenda = votingAgendaRepository.findById(agendaId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
+
+        var sessionAlreadyOpen = votingSessionRepository.existsByAgendaIdAndStatus(agendaId, VotingSessionStatus.OPEN);
+
+        if (sessionAlreadyOpen) {
+            throw new ResourceConflictException(ErrorMessages.VOTING_SESSION_ALREADY_OPEN);
+        }
+
+        var durationInMinutes = request.durationInMinutes() != null
+                ? request.durationInMinutes()
+                : 1;
+
+        var now = Instant.now();
+
+        var session = new VotingSession();
+        session.setId(UUID.randomUUID());
+        session.setAgenda(agenda);
+        session.setStartsAt(now);
+        session.setEndsAt(now.plus(durationInMinutes, ChronoUnit.MINUTES));
+        session.setStatus(VotingSessionStatus.OPEN);
+        session.setCreatedAt(now);
+
+        var savedSession = votingSessionRepository.save(session);
+
+        return new VotingSessionResponse(
+                savedSession.getId(),
+                savedSession.getAgenda().getId(),
+                savedSession.getStartsAt(),
+                savedSession.getEndsAt(),
+                savedSession.getStatus(),
+                savedSession.getCreatedAt()
+        );
+    }
+}
