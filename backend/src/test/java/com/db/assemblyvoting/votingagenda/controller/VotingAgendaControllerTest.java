@@ -1,9 +1,12 @@
 package com.db.assemblyvoting.votingagenda.controller;
 
 import com.db.assemblyvoting.common.constants.ErrorMessages;
+import com.db.assemblyvoting.common.dto.PageResponse;
 import com.db.assemblyvoting.exception.GlobalExceptionHandler;
+import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
 import com.db.assemblyvoting.votingagenda.dto.CreateVotingAgendaRequest;
+import com.db.assemblyvoting.votingagenda.dto.UpdateVotingAgendaRequest;
 import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
 import com.db.assemblyvoting.votingagenda.service.VotingAgendaService;
 import org.junit.jupiter.api.DisplayName;
@@ -12,19 +15,20 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -335,5 +339,181 @@ class VotingAgendaControllerTest {
                 .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(votingAgendaService);
+    }
+
+    @Test
+    @DisplayName("Should return 200 when listing voting agendas successfully")
+    void shouldReturnOkWhenListingVotingAgendasSuccessfully() throws Exception {
+
+        var agenda1 = new VotingAgendaResponse(
+                UUID.randomUUID(),
+                "Reforma do Estatuto",
+                "Votação sobre o estatuto",
+                Instant.parse("2026-12-07T12:00:00Z"),
+                null
+        );
+
+        var agenda2 = new VotingAgendaResponse(
+                UUID.randomUUID(),
+                "Nova Diretoria",
+                "Eleição da nova diretoria",
+                Instant.parse("2026-12-06T12:00:00Z"),
+                null
+        );
+
+        var pageResponse = new PageResponse<>(
+                List.of(agenda1, agenda2),
+                0,
+                10,
+                2,
+                1,
+                true,
+                true
+        );
+
+        when(votingAgendaService.getAllAgendas(any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(get("/api/v1/agendas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(agenda1.id().toString()))
+                .andExpect(jsonPath("$.content[0].title").value(agenda1.title()))
+                .andExpect(jsonPath("$.content[1].id").value(agenda2.id().toString()))
+                .andExpect(jsonPath("$.content[1].title").value(agenda2.title()))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    @DisplayName("Should return 400 when page size is zero")
+    void shouldReturnBadRequestWhenPageSizeIsZero() throws Exception {
+
+        mockMvc.perform(get("/api/v1/agendas")
+                        .param("size", "0"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(votingAgendaService);
+    }
+
+    @Test
+    @DisplayName("Deve atualizar uma pauta com sucesso")
+    void shouldUpdateVotingAgendaSuccessfully() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+
+        var request = new UpdateVotingAgendaRequest(
+                "Pauta atualizada",
+                "Descrição atualizada"
+        );
+
+        var response = new VotingAgendaResponse(
+                agendaId,
+                "Pauta atualizada",
+                "Descrição atualizada",
+                Instant.parse("2026-12-07T12:00:00Z"),
+                Instant.parse("2026-12-08T12:00:00Z")
+        );
+
+        when(votingAgendaService.updateAgenda(eq(agendaId), any(UpdateVotingAgendaRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/agendas/{id}", agendaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(agendaId.toString()))
+                .andExpect(jsonPath("$.title").value("Pauta atualizada"))
+                .andExpect(jsonPath("$.description").value("Descrição atualizada"));
+    }
+
+    @Test
+    @DisplayName("Deve retornar 409 quando a pauta possuir sessões associadas")
+    void shouldReturnConflictWhenVotingAgendaHasAssociatedSessions() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+
+        var request = new UpdateVotingAgendaRequest(
+                "Pauta atualizada",
+                "Descrição atualizada"
+        );
+
+        when(votingAgendaService.updateAgenda(eq(agendaId), any(UpdateVotingAgendaRequest.class)))
+                .thenThrow(new ResourceConflictException(ErrorMessages.VOTING_AGENDA_HAS_SESSIONS));
+
+        mockMvc.perform(put("/api/v1/agendas/{id}", agendaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("Deve retornar 400 quando o título atualizado estiver em branco")
+    void shouldReturnBadRequestWhenTitleUpdatedIsBlank() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+
+        var request = new UpdateVotingAgendaRequest(
+                "",
+                "Descrição atualizada"
+        );
+
+        mockMvc.perform(put("/api/v1/agendas/{id}", agendaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(votingAgendaService);
+    }
+
+    @Test
+    @DisplayName("Deve excluir uma pauta com sucesso")
+    void shouldDeleteVotingAgendaSuccessfully() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+
+        doNothing().when(votingAgendaService).deleteAgenda(agendaId);
+
+        mockMvc.perform(delete("/api/v1/agendas/{id}", agendaId))
+                .andExpect(status().isNoContent());
+
+        verify(votingAgendaService, times(1)).deleteAgenda(agendaId);
+    }
+
+    @Test
+    @DisplayName("Deve retornar 404 quando a pauta a ser deletada não existir")
+    void shouldReturnNotFoundWhenDeleteVotingAgendaDoesNotExist() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+
+        doThrow(new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND))
+                .when(votingAgendaService).deleteAgenda(agendaId);
+
+        mockMvc.perform(delete("/api/v1/agendas/{id}", agendaId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+        verify(votingAgendaService, times(1)).deleteAgenda(agendaId);
+    }
+
+    @Test
+    @DisplayName("Deve retornar 409 quando a pauta a ser deletada possuir sessões associadas")
+    void shouldReturnConflictWhenDeleteVotingAgendaHasAssociatedSessions() throws Exception {
+
+        var agendaId = UUID.randomUUID();
+
+        doThrow(new ResourceConflictException(ErrorMessages.VOTING_AGENDA_HAS_SESSIONS))
+                .when(votingAgendaService).deleteAgenda(agendaId);
+
+        mockMvc.perform(delete("/api/v1/agendas/{id}", agendaId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+
+        verify(votingAgendaService, times(1)).deleteAgenda(agendaId);
     }
 }
