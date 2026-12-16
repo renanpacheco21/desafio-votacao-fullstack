@@ -19,6 +19,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+import static com.db.assemblyvoting.common.utils.DatabaseConstraintUtils.hasConstraint;
+
 @Service
 @RequiredArgsConstructor
 public class VotingSessionService {
@@ -105,20 +107,5 @@ public class VotingSessionService {
                         session.getCreatedAt()
                 ))
                 .toList();
-    }
-
-    private boolean hasConstraint(Throwable exception, String constraintName) {
-        var current = exception;
-
-        while (current != null) {
-            if (current.getMessage() != null
-                    && current.getMessage().contains(constraintName)) {
-                return true;
-            }
-
-            current = current.getCause();
-        }
-
-        return false;
     }
 }
