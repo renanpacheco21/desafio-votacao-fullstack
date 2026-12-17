@@ -33,15 +33,11 @@ public class VotingSessionService {
         var agenda = votingAgendaRepository.findById(agendaId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
 
-        var sessionAlreadyOpen = votingSessionRepository.existsByAgendaIdAndStatus(agendaId, VotingSessionStatus.OPEN);
-
-        if (sessionAlreadyOpen) {
+        if (votingSessionRepository.existsByAgendaIdAndStatus(agendaId, VotingSessionStatus.OPEN)) {
             throw new ResourceConflictException(ErrorMessages.VOTING_SESSION_ALREADY_OPEN);
         }
 
-        var durationInMinutes = request.durationInMinutes() != null
-                ? request.durationInMinutes()
-                : 1;
+        var durationInMinutes = request.durationInMinutes() != null ? request.durationInMinutes() : 1;
 
         var now = Instant.now();
 
@@ -54,21 +50,12 @@ public class VotingSessionService {
         session.setCreatedAt(now);
 
         try {
-            var savedSession = votingSessionRepository.saveAndFlush(session);
-
-            return new VotingSessionResponse(
-                    savedSession.getId(),
-                    savedSession.getAgenda().getId(),
-                    savedSession.getStartsAt(),
-                    savedSession.getEndsAt(),
-                    savedSession.getStatus(),
-                    savedSession.getCreatedAt()
+            return VotingSessionResponse.fromEntity(
+                    votingSessionRepository.saveAndFlush(session)
             );
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uq_voting_sessions_one_open_per_agenda")) {
-                throw new ResourceConflictException(
-                        ErrorMessages.VOTING_SESSION_ALREADY_OPEN
-                );
+                throw new ResourceConflictException(ErrorMessages.VOTING_SESSION_ALREADY_OPEN);
             }
 
             throw exception;
@@ -77,16 +64,9 @@ public class VotingSessionService {
 
     @Transactional(readOnly = true)
     public VotingSessionResponse getVotingSession(UUID agendaId, UUID sessionId) {
-        var session = votingSessionRepository.findByIdAndAgendaId(sessionId, agendaId)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_SESSION_NOT_FOUND));
-
-        return new VotingSessionResponse(
-                session.getId(),
-                session.getAgenda().getId(),
-                session.getStartsAt(),
-                session.getEndsAt(),
-                session.getStatus(),
-                session.getCreatedAt()
+        return VotingSessionResponse.fromEntity(
+                votingSessionRepository.findByIdAndAgendaId(sessionId, agendaId)
+                        .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_SESSION_NOT_FOUND))
         );
     }
 
@@ -98,14 +78,7 @@ public class VotingSessionService {
         return votingSessionRepository
                 .findAllByAgendaIdOrderByCreatedAtDesc(agendaId)
                 .stream()
-                .map(session -> new VotingSessionResponse(
-                        session.getId(),
-                        session.getAgenda().getId(),
-                        session.getStartsAt(),
-                        session.getEndsAt(),
-                        session.getStatus(),
-                        session.getCreatedAt()
-                ))
+                .map(VotingSessionResponse::fromEntity)
                 .toList();
     }
 }
