@@ -1,4 +1,3 @@
-
 package com.db.assemblyvoting.votingagenda.service;
 
 import com.db.assemblyvoting.common.constants.ErrorMessages;
@@ -355,5 +354,4 @@ class VotingAgendaServiceTest {
         verify(votingSessionRepository).existsByAgendaId(agendaId);
         verify(votingAgendaRepository, never()).delete(any());
     }
-
 }

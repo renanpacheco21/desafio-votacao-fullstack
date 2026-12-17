@@ -11,12 +11,11 @@ import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
 import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
 import com.db.assemblyvoting.votingsession.repository.VotingSessionRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -26,8 +25,8 @@ public class VotingAgendaService {
     private final VotingAgendaRepository votingAgendaRepository;
     private final VotingSessionRepository votingSessionRepository;
 
+    @Transactional
     public VotingAgendaResponse createAgenda(CreateVotingAgendaRequest request) {
-
         VotingAgenda agenda = new VotingAgenda();
 
         agenda.setId(UUID.randomUUID());
@@ -35,97 +34,52 @@ public class VotingAgendaService {
         agenda.setDescription(request.description());
         agenda.setCreatedAt(Instant.now());
 
-        VotingAgenda savedAgenda = votingAgendaRepository.save(agenda);
-
-        return new VotingAgendaResponse(
-                savedAgenda.getId(),
-                savedAgenda.getTitle(),
-                savedAgenda.getDescription(),
-                savedAgenda.getCreatedAt(),
-                savedAgenda.getUpdatedAt()
-        );
+        return VotingAgendaResponse.fromEntity(votingAgendaRepository.save(agenda));
     }
 
+    @Transactional(readOnly = true)
     public VotingAgendaResponse getAgendaById(UUID id) {
-
-        VotingAgenda agenda = votingAgendaRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
-
-        return new VotingAgendaResponse(
-                agenda.getId(),
-                agenda.getTitle(),
-                agenda.getDescription(),
-                agenda.getCreatedAt(),
-                agenda.getUpdatedAt()
-        );
+        return VotingAgendaResponse.fromEntity(findAgendaById(id));
     }
 
+    @Transactional(readOnly = true)
     public PageResponse<VotingAgendaResponse> getAllAgendas(Pageable pageable) {
-
-        Page<VotingAgenda> agendaPage = votingAgendaRepository.findAll(pageable);
-
-        List<VotingAgendaResponse> agendas = agendaPage.getContent()
-                .stream()
-                .map(agenda -> new VotingAgendaResponse(
-                        agenda.getId(),
-                        agenda.getTitle(),
-                        agenda.getDescription(),
-                        agenda.getCreatedAt(),
-                        agenda.getUpdatedAt()
-                ))
-                .toList();
-
-        return new PageResponse<>(
-                agendas,
-                agendaPage.getNumber(),
-                agendaPage.getSize(),
-                agendaPage.getTotalElements(),
-                agendaPage.getTotalPages(),
-                agendaPage.isFirst(),
-                agendaPage.isLast()
+        return PageResponse.from(
+                votingAgendaRepository.findAll(pageable)
+                        .map(VotingAgendaResponse::fromEntity)
         );
     }
 
+    @Transactional
     public VotingAgendaResponse updateAgenda(UUID id, UpdateVotingAgendaRequest request) {
+        VotingAgenda agenda = findAgendaById(id);
 
-        VotingAgenda agenda = votingAgendaRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
-
-        if (votingSessionRepository.existsByAgendaId(id)) {
-            throw new ResourceConflictException(
-                    "Voting agenda cannot be modified because it has associated voting sessions"
-            );
-        }
+        validateNoVotingSessions(id);
 
         agenda.setTitle(request.title().trim());
         agenda.setDescription(request.description());
         agenda.setUpdatedAt(Instant.now());
 
-        VotingAgenda updatedAgenda = votingAgendaRepository.save(agenda);
-
-        return new VotingAgendaResponse(
-                updatedAgenda.getId(),
-                updatedAgenda.getTitle(),
-                updatedAgenda.getDescription(),
-                updatedAgenda.getCreatedAt(),
-                updatedAgenda.getUpdatedAt()
-        );
+        return VotingAgendaResponse.fromEntity(votingAgendaRepository.save(agenda));
     }
 
+    @Transactional
     public void deleteAgenda(UUID id) {
+        VotingAgenda agenda = findAgendaById(id);
 
-        VotingAgenda agenda = votingAgendaRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
-
-        if (votingSessionRepository.existsByAgendaId(id)) {
-            throw new ResourceConflictException(
-                    "Voting agenda cannot be deleted because it has associated voting sessions"
-            );
-        }
+        validateNoVotingSessions(id);
 
         votingAgendaRepository.delete(agenda);
+    }
+
+    private VotingAgenda findAgendaById(UUID id) {
+        return votingAgendaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
+    }
+
+    private void validateNoVotingSessions(UUID id) {
+        if (votingSessionRepository.existsByAgendaId(id)) {
+            throw new ResourceConflictException(ErrorMessages.VOTING_AGENDA_HAS_SESSIONS);
+        }
     }
 }

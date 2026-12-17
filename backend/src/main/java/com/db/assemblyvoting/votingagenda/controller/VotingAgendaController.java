@@ -6,6 +6,8 @@ import com.db.assemblyvoting.votingagenda.dto.UpdateVotingAgendaRequest;
 import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
 import com.db.assemblyvoting.votingagenda.service.VotingAgendaService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -24,8 +26,7 @@ public class VotingAgendaController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public VotingAgendaResponse createAgenda(
-            @Valid @RequestBody CreateVotingAgendaRequest request) {
+    public VotingAgendaResponse createAgenda(@Valid @RequestBody CreateVotingAgendaRequest request) {
 
         return votingAgendaService.createAgenda(request);
     }
@@ -37,33 +38,17 @@ public class VotingAgendaController {
     }
 
     @GetMapping
-    public PageResponse<VotingAgendaResponse> getAllAgendas(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+    public PageResponse<VotingAgendaResponse> getAllAgendas(
+            @RequestParam(defaultValue = "0") @PositiveOrZero(message = "Page number cannot be negative") int page,
+            @RequestParam(defaultValue = "10") @Positive(message = "Page size must be greater than zero") int size) {
 
-        if (page < 0) {
-            throw new IllegalArgumentException(
-                    "Page number cannot be negative"
-            );
-        }
-
-        if (size < 1) {
-            throw new IllegalArgumentException(
-                    "Page size must be greater than zero"
-            );
-        }
-
-        Pageable pageable = PageRequest.of(
-                page,
-                Math.min(size, 100),
-                Sort.by(Sort.Direction.DESC, "createdAt")
-        );
+        Pageable pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"));
 
         return votingAgendaService.getAllAgendas(pageable);
     }
 
     @PutMapping("/{id}")
-    public VotingAgendaResponse updateAgenda(
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdateVotingAgendaRequest request) {
+    public VotingAgendaResponse updateAgenda(@PathVariable UUID id, @Valid @RequestBody UpdateVotingAgendaRequest request) {
 
         return votingAgendaService.updateAgenda(id, request);
     }
@@ -74,5 +59,4 @@ public class VotingAgendaController {
 
         votingAgendaService.deleteAgenda(id);
     }
-
 }
