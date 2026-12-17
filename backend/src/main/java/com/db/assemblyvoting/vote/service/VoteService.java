@@ -1,5 +1,6 @@
 package com.db.assemblyvoting.vote.service;
 
+import com.db.assemblyvoting.associate.service.AssociateService;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
@@ -30,6 +31,7 @@ public class VoteService {
     private final VoteRepository voteRepository;
     private final VotingAgendaRepository votingAgendaRepository;
     private final VotingSessionRepository votingSessionRepository;
+    private final AssociateService associateService;
 
     @Transactional
     public VoteResponse castVote(
@@ -53,7 +55,9 @@ public class VoteService {
             throw new ResourceConflictException(ErrorMessages.VOTING_SESSION_EXPIRED);
         }
 
-        if (voteRepository.existsByAgendaIdAndAssociateId(agendaId, request.associateId())) {
+        var associate = associateService.getOrCreateAuthorizedAssociate(request.cpf());
+
+        if (voteRepository.existsByAgendaIdAndAssociateId(agendaId, associate.getId())) {
             throw new ResourceConflictException(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
         }
 
@@ -61,7 +65,7 @@ public class VoteService {
         vote.setId(UUID.randomUUID());
         vote.setAgenda(agenda);
         vote.setSession(session);
-        vote.setAssociateId(request.associateId());
+        vote.setAssociateId(associate.getId());
         vote.setChoice(request.choice());
         vote.setCreatedAt(now);
 

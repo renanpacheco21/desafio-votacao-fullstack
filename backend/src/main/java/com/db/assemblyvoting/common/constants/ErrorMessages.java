@@ -12,4 +12,5 @@ public final class ErrorMessages {
     public static final String VOTING_SESSION_NOT_OPEN = "Voting session is not open";
     public static final String VOTING_SESSION_EXPIRED = "Voting session has expired";
     public static final String ASSOCIATE_ALREADY_VOTED = "Associate has already voted on this agenda";
+    public static final String ASSOCIATE_NOT_ELIGIBLE = "Associate is not eligible to vote";
 }

@@ -1,6 +1,10 @@
+
 package com.db.assemblyvoting.vote.service;
 
+import com.db.assemblyvoting.associate.model.Associate;
+import com.db.assemblyvoting.associate.service.AssociateService;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
+import com.db.assemblyvoting.common.utils.TestDataFactory;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
 import com.db.assemblyvoting.vote.dto.CastVoteRequest;
@@ -43,12 +47,17 @@ class VoteServiceTest {
     @Mock
     private VotingSessionRepository votingSessionRepository;
 
+    @Mock
+    private AssociateService associateService;
+
     @InjectMocks
     private VoteService voteService;
 
     private UUID agendaId;
     private UUID sessionId;
     private UUID associateId;
+    private String cpf;
+    private Associate associate;
     private VotingAgenda agenda;
     private VotingSession session;
 
@@ -57,9 +66,14 @@ class VoteServiceTest {
         agendaId = UUID.randomUUID();
         sessionId = UUID.randomUUID();
         associateId = UUID.randomUUID();
+        cpf = TestDataFactory.generateValidCpf();
 
         agenda = new VotingAgenda();
         agenda.setId(agendaId);
+
+        associate = new Associate();
+        associate.setId(associateId);
+        associate.setCpf(cpf);
 
         session = new VotingSession();
         session.setId(sessionId);
@@ -71,12 +85,15 @@ class VoteServiceTest {
     @Test
     @DisplayName("Should cast a vote successfully")
     void shouldCastVoteSuccessfully() {
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
         when(votingSessionRepository.findByIdAndAgendaId(sessionId, agendaId))
                 .thenReturn(Optional.of(session));
+
+        mockAuthorizedAssociate();
+
         when(voteRepository.existsByAgendaIdAndAssociateId(agendaId, associateId))
                 .thenReturn(false);
         when(voteRepository.saveAndFlush(any(Vote.class)))
@@ -92,6 +109,7 @@ class VoteServiceTest {
         assertThat(response.id()).isNotNull();
         assertThat(response.createdAt()).isNotNull();
 
+        verify(associateService).getOrCreateAuthorizedAssociate(cpf);
         verify(voteRepository).saveAndFlush(any(Vote.class));
     }
 
@@ -100,7 +118,7 @@ class VoteServiceTest {
     void shouldRejectVoteWhenSessionIsNotOpen() {
         session.setStatus(VotingSessionStatus.CLOSED);
 
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -111,18 +129,22 @@ class VoteServiceTest {
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessage(ErrorMessages.VOTING_SESSION_NOT_OPEN);
 
+        verifyNoInteractions(associateService);
         verify(voteRepository, never()).saveAndFlush(any(Vote.class));
     }
 
     @Test
     @DisplayName("Should reject a second vote from the same associate on the agenda")
     void shouldRejectDuplicateVoteFromAssociate() {
-        var request = new CastVoteRequest(associateId, VoteChoice.NO);
+        var request = new CastVoteRequest(cpf, VoteChoice.NO);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
         when(votingSessionRepository.findByIdAndAgendaId(sessionId, agendaId))
                 .thenReturn(Optional.of(session));
+
+        mockAuthorizedAssociate();
+
         when(voteRepository.existsByAgendaIdAndAssociateId(agendaId, associateId))
                 .thenReturn(true);
 
@@ -130,13 +152,14 @@ class VoteServiceTest {
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessage(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
 
+        verify(associateService).getOrCreateAuthorizedAssociate(cpf);
         verify(voteRepository, never()).saveAndFlush(any(Vote.class));
     }
 
     @Test
     @DisplayName("Should throw an exception when the agenda does not exist")
     void shouldThrowExceptionWhenAgendaDoesNotExist() {
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.empty());
@@ -145,13 +168,13 @@ class VoteServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage(ErrorMessages.VOTING_AGENDA_NOT_FOUND);
 
-        verifyNoInteractions(votingSessionRepository, voteRepository);
+        verifyNoInteractions(votingSessionRepository, voteRepository, associateService);
     }
 
     @Test
     @DisplayName("Should throw an exception when the session does not belong to the agenda")
     void shouldThrowExceptionWhenSessionDoesNotBelongToAgenda() {
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -162,7 +185,7 @@ class VoteServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage(ErrorMessages.VOTING_SESSION_NOT_FOUND);
 
-        verifyNoInteractions(voteRepository);
+        verifyNoInteractions(voteRepository, associateService);
     }
 
     @Test
@@ -170,7 +193,7 @@ class VoteServiceTest {
     void shouldRejectVoteWhenSessionHasExpired() {
         session.setEndsAt(Instant.now().minusSeconds(10));
 
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -181,18 +204,21 @@ class VoteServiceTest {
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessage(ErrorMessages.VOTING_SESSION_EXPIRED);
 
-        verifyNoInteractions(voteRepository);
+        verifyNoInteractions(voteRepository, associateService);
     }
 
     @Test
     @DisplayName("Should reject a duplicate vote when database constraint is violated")
     void shouldRejectDuplicateVoteWhenDatabaseConstraintIsViolated() {
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
         when(votingSessionRepository.findByIdAndAgendaId(sessionId, agendaId))
                 .thenReturn(Optional.of(session));
+
+        mockAuthorizedAssociate();
+
         when(voteRepository.existsByAgendaIdAndAssociateId(agendaId, associateId))
                 .thenReturn(false);
         when(voteRepository.saveAndFlush(any(Vote.class)))
@@ -292,5 +318,10 @@ class VoteServiceTest {
                 .hasMessage(ErrorMessages.VOTING_AGENDA_NOT_FOUND);
 
         verifyNoInteractions(voteRepository);
+    }
+
+    private void mockAuthorizedAssociate() {
+        when(associateService.getOrCreateAuthorizedAssociate(cpf))
+                .thenReturn(associate);
     }
 }

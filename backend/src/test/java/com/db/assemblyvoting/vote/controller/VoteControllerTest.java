@@ -1,6 +1,7 @@
 package com.db.assemblyvoting.vote.controller;
 
 import com.db.assemblyvoting.common.constants.ErrorMessages;
+import com.db.assemblyvoting.common.utils.TestDataFactory;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
 import com.db.assemblyvoting.vote.dto.CastVoteRequest;
@@ -47,8 +48,9 @@ class VoteControllerTest {
         var agendaId = UUID.randomUUID();
         var sessionId = UUID.randomUUID();
         var associateId = UUID.randomUUID();
+        var cpf = TestDataFactory.generateValidCpf();
 
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         var response = new VoteResponse(
                 UUID.randomUUID(),
@@ -79,8 +81,8 @@ class VoteControllerTest {
     }
 
     @Test
-    @DisplayName("Should reject a vote request without associate ID")
-    void shouldRejectVoteWithoutAssociateId() throws Exception {
+    @DisplayName("Should reject a vote request without CPF")
+    void shouldRejectVoteWithoutCpf() throws Exception {
         var sessionId = UUID.randomUUID();
         var agendaId = UUID.randomUUID();
 
@@ -110,9 +112,9 @@ class VoteControllerTest {
 
         var request = """
                 {
-                    "associateId": "%s"
+                    "cpf": "12345678901"
                 }
-                """.formatted(UUID.randomUUID());
+                """;
 
         mockMvc.perform(post(
                         "/api/v1/agendas/{agendaId}/sessions/{sessionId}/votes",
@@ -216,9 +218,9 @@ class VoteControllerTest {
     void shouldReturnConflictWhenAssociateHasAlreadyVoted() throws Exception {
         var agendaId = UUID.randomUUID();
         var sessionId = UUID.randomUUID();
-        var associateId = UUID.randomUUID();
+        var cpf = TestDataFactory.generateValidCpf();
 
-        var request = new CastVoteRequest(associateId, VoteChoice.YES);
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
         when(voteService.castVote(eq(agendaId), eq(sessionId), any(CastVoteRequest.class)))
                 .thenThrow(new ResourceConflictException(ErrorMessages.ASSOCIATE_ALREADY_VOTED));
