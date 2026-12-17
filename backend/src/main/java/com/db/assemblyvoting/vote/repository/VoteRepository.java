@@ -12,4 +12,6 @@ public interface VoteRepository extends JpaRepository<Vote, UUID> {
 
     long countByAgendaIdAndChoice(UUID agendaId, VoteChoice choice);
 
+    long countByAgendaId(UUID agendaId);
+
 }
