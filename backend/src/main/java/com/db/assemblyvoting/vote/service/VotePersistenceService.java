@@ -31,11 +31,7 @@ public class VotePersistenceService {
     private final AssociatePersistenceService associatePersistenceService;
 
     @Transactional
-    public VoteResponse castVote(
-            UUID agendaId,
-            UUID sessionId,
-            CastVoteRequest request
-    ) {
+    public VoteResponse castVote(UUID agendaId, UUID sessionId, CastVoteRequest request) {
         var agenda = votingAgendaRepository.findById(agendaId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
 
@@ -54,8 +50,7 @@ public class VotePersistenceService {
 
         var associate = associatePersistenceService.getOrCreate(request.cpf());
 
-        if (voteRepository.existsByAgendaIdAndAssociate_Id(agendaId, associate.getId()
-        )) {
+        if (voteRepository.existsByAgendaIdAndAssociate_Id(agendaId, associate.getId())) {
             throw new ResourceConflictException(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
         }
 
@@ -67,10 +62,9 @@ public class VotePersistenceService {
         vote.setChoice(request.choice());
         vote.setCreatedAt(voteTime);
 
-        Vote savedVote;
-
         try {
-            savedVote = voteRepository.saveAndFlush(vote);
+            var savedVote = voteRepository.saveAndFlush(vote);
+            return VoteResponse.fromEntity(savedVote);
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uq_votes_agenda_associate")) {
                 throw new ResourceConflictException(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
@@ -78,14 +72,5 @@ public class VotePersistenceService {
 
             throw exception;
         }
-
-        return new VoteResponse(
-                savedVote.getId(),
-                savedVote.getAgenda().getId(),
-                savedVote.getSession().getId(),
-                savedVote.getAssociate().getId(),
-                savedVote.getChoice(),
-                savedVote.getCreatedAt()
-        );
     }
 }

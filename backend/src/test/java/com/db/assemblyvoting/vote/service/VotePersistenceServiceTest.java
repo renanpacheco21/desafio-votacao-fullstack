@@ -74,7 +74,7 @@ class VotePersistenceServiceTest {
         session.setId(sessionId);
         session.setAgenda(agenda);
         session.setStatus(VotingSessionStatus.OPEN);
-        session.setEndsAt(Instant.now().plusSeconds(60));
+        session.setEndsAt(Instant.now().plusSeconds(120));
 
         associate = new Associate();
         associate.setId(associateId);
@@ -238,9 +238,7 @@ class VotePersistenceServiceTest {
         when(voteRepository.existsByAgendaIdAndAssociate_Id(agendaId, associateId))
                 .thenReturn(false);
         when(voteRepository.saveAndFlush(any(Vote.class)))
-                .thenThrow(new DataIntegrityViolationException(
-                        "duplicate key violates constraint uq_votes_agenda_associate"
-                ));
+                .thenThrow(new DataIntegrityViolationException("duplicate key violates constraint uq_votes_agenda_associate"));
 
         assertThatThrownBy(() ->
                 votePersistenceService.castVote(agendaId, sessionId, request)
@@ -249,5 +247,29 @@ class VotePersistenceServiceTest {
                 .hasMessage(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
 
         verify(voteRepository).saveAndFlush(any(Vote.class));
+    }
+
+    @Test
+    @DisplayName("Should propagate unrelated data integrity violations")
+    void shouldPropagateUnrelatedDataIntegrityViolation() {
+        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+
+        var exception = new DataIntegrityViolationException("violates constraint fk_votes_associate");
+
+        when(votingAgendaRepository.findById(agendaId))
+                .thenReturn(Optional.of(agenda));
+        when(votingSessionRepository.findByIdAndAgendaId(sessionId, agendaId))
+                .thenReturn(Optional.of(session));
+        when(associatePersistenceService.getOrCreate(cpf))
+                .thenReturn(associate);
+        when(voteRepository.existsByAgendaIdAndAssociate_Id(agendaId, associateId))
+                .thenReturn(false);
+        when(voteRepository.saveAndFlush(any(Vote.class)))
+                .thenThrow(exception);
+
+        assertThatThrownBy(() ->
+                votePersistenceService.castVote(agendaId, sessionId, request)
+        )
+                .isSameAs(exception);
     }
 }

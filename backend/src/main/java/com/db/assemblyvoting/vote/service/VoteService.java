@@ -2,6 +2,7 @@ package com.db.assemblyvoting.vote.service;
 
 import com.db.assemblyvoting.associate.service.AssociateService;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
+import com.db.assemblyvoting.exception.ResourceNotFoundException;
 import com.db.assemblyvoting.vote.dto.CastVoteRequest;
 import com.db.assemblyvoting.vote.dto.VoteResponse;
 import com.db.assemblyvoting.vote.dto.VotingResultResponse;
@@ -32,22 +33,13 @@ public class VoteService {
 
     @Transactional(readOnly = true)
     public VotingResultResponse getVotingResult(UUID agendaId) {
-        votingAgendaRepository.findById(agendaId)
-                .orElseThrow(() -> new com.db.assemblyvoting.exception.ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
+        validateAgendaExists(agendaId);
 
         var yesVotes = voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.YES);
         var noVotes = voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO);
         var totalVotes = yesVotes + noVotes;
 
-        VotingResult result;
-
-        if (yesVotes > noVotes) {
-            result = VotingResult.APPROVED;
-        } else if (noVotes > yesVotes) {
-            result = VotingResult.REJECTED;
-        } else {
-            result = VotingResult.TIE;
-        }
+        var result = calculateResult(yesVotes, noVotes);
 
         return new VotingResultResponse(
                 agendaId,
@@ -56,5 +48,23 @@ public class VoteService {
                 totalVotes,
                 result
         );
+    }
+
+    private void validateAgendaExists(UUID agendaId) {
+        if (!votingAgendaRepository.existsById(agendaId)) {
+            throw new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND);
+        }
+    }
+
+    private VotingResult calculateResult(long yesVotes, long noVotes) {
+        if (yesVotes > noVotes) {
+            return VotingResult.APPROVED;
+        }
+
+        if (noVotes > yesVotes) {
+            return VotingResult.REJECTED;
+        }
+
+        return VotingResult.TIE;
     }
 }

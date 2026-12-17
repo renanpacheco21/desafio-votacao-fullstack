@@ -9,7 +9,6 @@ import com.db.assemblyvoting.vote.dto.VoteResponse;
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.vote.enums.VotingResult;
 import com.db.assemblyvoting.vote.repository.VoteRepository;
-import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
 import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,7 +19,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,7 +48,6 @@ class VoteServiceTest {
     private UUID associateId;
     private UUID voteId;
     private String cpf;
-    private VotingAgenda agenda;
 
     @BeforeEach
     void setUp() {
@@ -59,9 +56,6 @@ class VoteServiceTest {
         associateId = UUID.randomUUID();
         voteId = UUID.randomUUID();
         cpf = TestDataFactory.generateValidCpf();
-
-        agenda = new VotingAgenda();
-        agenda.setId(agendaId);
     }
 
     @Test
@@ -112,8 +106,7 @@ class VoteServiceTest {
     @Test
     @DisplayName("Should return approved result when yes votes are greater")
     void shouldReturnApprovedResultWhenYesVotesAreGreater() {
-        when(votingAgendaRepository.findById(agendaId))
-                .thenReturn(Optional.of(agenda));
+        when(votingAgendaRepository.existsById(agendaId)).thenReturn(true);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.YES))
                 .thenReturn(8L);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
@@ -131,8 +124,7 @@ class VoteServiceTest {
     @Test
     @DisplayName("Should return rejected result when no votes are greater")
     void shouldReturnRejectedResultWhenNoVotesAreGreater() {
-        when(votingAgendaRepository.findById(agendaId))
-                .thenReturn(Optional.of(agenda));
+        when(votingAgendaRepository.existsById(agendaId)).thenReturn(true);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.YES))
                 .thenReturn(2L);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
@@ -149,8 +141,7 @@ class VoteServiceTest {
     @Test
     @DisplayName("Should return tie when yes and no votes are equal")
     void shouldReturnTieWhenVotesAreEqual() {
-        when(votingAgendaRepository.findById(agendaId))
-                .thenReturn(Optional.of(agenda));
+        when(votingAgendaRepository.existsById(agendaId)).thenReturn(true);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.YES))
                 .thenReturn(5L);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
@@ -167,8 +158,7 @@ class VoteServiceTest {
     @Test
     @DisplayName("Should return tie when there are no votes")
     void shouldReturnTieWhenThereAreNoVotes() {
-        when(votingAgendaRepository.findById(agendaId))
-                .thenReturn(Optional.of(agenda));
+        when(votingAgendaRepository.existsById(agendaId)).thenReturn(true);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.YES))
                 .thenReturn(0L);
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
@@ -186,8 +176,7 @@ class VoteServiceTest {
     @Test
     @DisplayName("Should throw an exception when calculating result for a nonexistent agenda")
     void shouldThrowExceptionWhenAgendaDoesNotExistForResult() {
-        when(votingAgendaRepository.findById(agendaId))
-                .thenReturn(Optional.empty());
+        when(votingAgendaRepository.existsById(agendaId)).thenReturn(false);
 
         assertThatThrownBy(() -> voteService.getVotingResult(agendaId))
                 .isInstanceOf(ResourceNotFoundException.class)

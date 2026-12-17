@@ -1,6 +1,8 @@
 package com.db.assemblyvoting.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -19,9 +21,7 @@ public class GlobalExceptionHandler {
         String message = exception.getBindingResult()
                 .getFieldErrors()
                 .stream()
-                .map(error -> error.getDefaultMessage() != null
-                        ? error.getDefaultMessage()
-                        : "Invalid field value")
+                .map(error -> error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid field value")
                 .findFirst()
                 .orElse("Invalid request data");
 
@@ -65,9 +65,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ApiErrorResponse> handleTypeMismatchException(
-            MethodArgumentTypeMismatchException exception,
-            HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatchException(MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
 
         String message = "Invalid value for parameter: " + exception.getName();
 
@@ -83,9 +81,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiErrorResponse> handleIllegalArgumentException(
-            IllegalArgumentException exception,
-            HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleIllegalArgumentException(IllegalArgumentException exception, HttpServletRequest request) {
 
         ApiErrorResponse response = new ApiErrorResponse(
                 Instant.now(),
@@ -99,9 +95,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ResourceConflictException.class)
-    public ResponseEntity<ApiErrorResponse> handleResourceConflictException(
-            ResourceConflictException exception,
-            HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleResourceConflictException(ResourceConflictException exception, HttpServletRequest request) {
 
         ApiErrorResponse response = new ApiErrorResponse(
                 Instant.now(),
@@ -112,5 +106,25 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleConstraintViolationException(ConstraintViolationException exception, HttpServletRequest request) {
+
+        String message = exception.getConstraintViolations()
+                .stream()
+                .map(ConstraintViolation::getMessage)
+                .findFirst()
+                .orElse("Invalid parameter value");
+
+        ApiErrorResponse response = new ApiErrorResponse(
+                Instant.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                message,
+                request.getRequestURI()
+        );
+
+        return ResponseEntity.badRequest().body(response);
     }
 }
