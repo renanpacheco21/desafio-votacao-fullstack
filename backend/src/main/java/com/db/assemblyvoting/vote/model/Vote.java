@@ -1,5 +1,6 @@
 package com.db.assemblyvoting.vote.model;
 
+import com.db.assemblyvoting.associate.model.Associate;
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
 import com.db.assemblyvoting.votingsession.model.VotingSession;
@@ -29,8 +30,9 @@ public class Vote {
     @JoinColumn(name = "session_id", nullable = false)
     private VotingSession session;
 
-    @Column(name = "associate_id", nullable = false)
-    private UUID associateId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "associate_id", nullable = false)
+    private Associate associate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 3)

@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface VoteRepository extends JpaRepository<Vote, UUID> {
 
-    boolean existsByAgendaIdAndAssociateId(UUID agendaId, UUID associateId);
+    boolean existsByAgendaIdAndAssociate_Id(UUID agendaId, UUID associateId);
 
     long countByAgendaIdAndChoice(UUID agendaId, VoteChoice choice);
 
