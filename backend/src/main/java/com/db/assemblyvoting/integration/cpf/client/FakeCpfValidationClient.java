@@ -2,12 +2,14 @@ package com.db.assemblyvoting.integration.cpf.client;
 
 import com.db.assemblyvoting.integration.cpf.dto.CpfValidationResponse;
 import com.db.assemblyvoting.integration.cpf.enums.CpfValidationStatus;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Component
+@Profile("!performance")
 public class FakeCpfValidationClient implements CpfValidationClient {
 
     @Override

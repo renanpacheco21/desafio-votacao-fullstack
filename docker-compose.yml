@@ -30,6 +30,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/assembly_voting
       DB_USERNAME: postgres
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
     depends_on:
       postgres:
         condition: service_healthy
