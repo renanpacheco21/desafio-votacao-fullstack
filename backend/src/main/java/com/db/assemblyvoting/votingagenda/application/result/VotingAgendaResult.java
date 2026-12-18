@@ -1,10 +1,11 @@
-package com.db.assemblyvoting.votingagenda.dto;
+package com.db.assemblyvoting.votingagenda.application.result;
 
 import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
+
 import java.time.Instant;
 import java.util.UUID;
 
-public record VotingAgendaResponse(
+public record VotingAgendaResult(
         UUID id,
         String title,
         String description,
@@ -12,8 +13,8 @@ public record VotingAgendaResponse(
         Instant updatedAt
 ) {
 
-    public static VotingAgendaResponse fromEntity(VotingAgenda agenda) {
-        return new VotingAgendaResponse(
+    public static VotingAgendaResult fromEntity(VotingAgenda agenda) {
+        return new VotingAgendaResult(
                 agenda.getId(),
                 agenda.getTitle(),
                 agenda.getDescription(),

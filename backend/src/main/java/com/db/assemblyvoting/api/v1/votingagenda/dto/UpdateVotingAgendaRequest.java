@@ -1,4 +1,4 @@
-package com.db.assemblyvoting.votingagenda.dto;
+package com.db.assemblyvoting.api.v1.votingagenda.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

@@ -1,9 +1,11 @@
-package com.db.assemblyvoting.votingagenda.controller;
+package com.db.assemblyvoting.api.v1.votingagenda.controller;
 
+import com.db.assemblyvoting.api.v1.votingagenda.dto.CreateVotingAgendaRequest;
+import com.db.assemblyvoting.api.v1.votingagenda.dto.UpdateVotingAgendaRequest;
+import com.db.assemblyvoting.api.v1.votingagenda.dto.VotingAgendaResponse;
 import com.db.assemblyvoting.common.dto.PageResponse;
-import com.db.assemblyvoting.votingagenda.dto.CreateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.UpdateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
+import com.db.assemblyvoting.votingagenda.application.command.CreateVotingAgendaCommand;
+import com.db.assemblyvoting.votingagenda.application.command.UpdateVotingAgendaCommand;
 import com.db.assemblyvoting.votingagenda.service.VotingAgendaService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -29,14 +31,14 @@ public class VotingAgendaController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public VotingAgendaResponse createAgenda(@Valid @RequestBody CreateVotingAgendaRequest request) {
+        var command = new CreateVotingAgendaCommand(request.title(), request.description());
 
-        return votingAgendaService.createAgenda(request);
+        return VotingAgendaResponse.fromResult(votingAgendaService.createAgenda(command));
     }
 
     @GetMapping("/{id}")
     public VotingAgendaResponse getAgendaById(@PathVariable UUID id) {
-
-        return votingAgendaService.getAgendaById(id);
+        return VotingAgendaResponse.fromResult(votingAgendaService.getAgendaById(id));
     }
 
     @GetMapping
@@ -46,19 +48,22 @@ public class VotingAgendaController {
 
         Pageable pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"));
 
-        return votingAgendaService.getAllAgendas(pageable);
+        return PageResponse.from(
+                votingAgendaService.getAllAgendas(pageable)
+                        .map(VotingAgendaResponse::fromResult)
+        );
     }
 
     @PutMapping("/{id}")
     public VotingAgendaResponse updateAgenda(@PathVariable UUID id, @Valid @RequestBody UpdateVotingAgendaRequest request) {
+        var command = new UpdateVotingAgendaCommand(request.title(), request.description());
 
-        return votingAgendaService.updateAgenda(id, request);
+        return VotingAgendaResponse.fromResult(votingAgendaService.updateAgenda(id, command));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAgenda(@PathVariable UUID id) {
-
         votingAgendaService.deleteAgenda(id);
     }
 }

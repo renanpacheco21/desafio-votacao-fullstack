@@ -1,4 +1,4 @@
-package com.db.assemblyvoting.votingsession.dto;
+package com.db.assemblyvoting.api.v1.votingsession.dto;
 
 import jakarta.validation.constraints.Min;
 

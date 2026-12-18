@@ -4,8 +4,9 @@ import com.db.assemblyvoting.associate.service.AssociateService;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.common.utils.TestDataFactory;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.vote.dto.CastVoteRequest;
-import com.db.assemblyvoting.vote.dto.VoteResponse;
+import com.db.assemblyvoting.vote.application.command.CastVoteCommand;
+import com.db.assemblyvoting.vote.application.result.VoteResult;
+import com.db.assemblyvoting.vote.application.result.VotingResultSummary;
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.vote.enums.VotingResult;
 import com.db.assemblyvoting.vote.repository.VoteRepository;
@@ -61,10 +62,10 @@ class VoteServiceTest {
     @Test
     @DisplayName("Should cast a vote successfully")
     void shouldCastVoteSuccessfully() {
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
         var createdAt = Instant.now();
 
-        var expectedResponse = new VoteResponse(
+        var expectedResult = new VoteResult(
                 voteId,
                 agendaId,
                 sessionId,
@@ -73,28 +74,28 @@ class VoteServiceTest {
                 createdAt
         );
 
-        when(votePersistenceService.castVote(agendaId, sessionId, request))
-                .thenReturn(expectedResponse);
+        when(votePersistenceService.castVote(agendaId, sessionId, command))
+                .thenReturn(expectedResult);
 
-        var response = voteService.castVote(agendaId, sessionId, request);
+        var result = voteService.castVote(agendaId, sessionId, command);
 
-        assertThat(response).isEqualTo(expectedResponse);
+        assertThat(result).isEqualTo(expectedResult);
 
         verify(associateService).validateCpfEligibility(cpf);
-        verify(votePersistenceService).castVote(agendaId, sessionId, request);
+        verify(votePersistenceService).castVote(agendaId, sessionId, command);
         verifyNoInteractions(voteRepository, votingAgendaRepository);
     }
 
     @Test
     @DisplayName("Should not persist a vote when associate is not eligible")
     void shouldNotPersistVoteWhenAssociateIsNotEligible() {
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         doThrow(new ResourceNotFoundException(ErrorMessages.ASSOCIATE_NOT_ELIGIBLE))
                 .when(associateService)
                 .validateCpfEligibility(cpf);
 
-        assertThatThrownBy(() -> voteService.castVote(agendaId, sessionId, request))
+        assertThatThrownBy(() -> voteService.castVote(agendaId, sessionId, command))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage(ErrorMessages.ASSOCIATE_NOT_ELIGIBLE);
 
@@ -112,13 +113,11 @@ class VoteServiceTest {
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
                 .thenReturn(3L);
 
-        var response = voteService.getVotingResult(agendaId);
+        VotingResultSummary expectedResult = new VotingResultSummary(agendaId, 8L, 3L, 11L, VotingResult.APPROVED);
 
-        assertThat(response.agendaId()).isEqualTo(agendaId);
-        assertThat(response.yesVotes()).isEqualTo(8);
-        assertThat(response.noVotes()).isEqualTo(3);
-        assertThat(response.totalVotes()).isEqualTo(11);
-        assertThat(response.result()).isEqualTo(VotingResult.APPROVED);
+        var result = voteService.getVotingResult(agendaId);
+
+        assertThat(result).isEqualTo(expectedResult);
     }
 
     @Test
@@ -130,12 +129,11 @@ class VoteServiceTest {
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
                 .thenReturn(7L);
 
-        var response = voteService.getVotingResult(agendaId);
+        VotingResultSummary expectedResult = new VotingResultSummary(agendaId, 2L, 7L, 9L, VotingResult.REJECTED);
 
-        assertThat(response.yesVotes()).isEqualTo(2);
-        assertThat(response.noVotes()).isEqualTo(7);
-        assertThat(response.totalVotes()).isEqualTo(9);
-        assertThat(response.result()).isEqualTo(VotingResult.REJECTED);
+        var result = voteService.getVotingResult(agendaId);
+
+        assertThat(result).isEqualTo(expectedResult);
     }
 
     @Test
@@ -147,12 +145,11 @@ class VoteServiceTest {
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
                 .thenReturn(5L);
 
-        var response = voteService.getVotingResult(agendaId);
+        VotingResultSummary expectedResult = new VotingResultSummary(agendaId, 5L, 5L, 10L, VotingResult.TIE);
 
-        assertThat(response.yesVotes()).isEqualTo(5);
-        assertThat(response.noVotes()).isEqualTo(5);
-        assertThat(response.totalVotes()).isEqualTo(10);
-        assertThat(response.result()).isEqualTo(VotingResult.TIE);
+        var result = voteService.getVotingResult(agendaId);
+
+        assertThat(result).isEqualTo(expectedResult);
     }
 
     @Test
@@ -164,13 +161,11 @@ class VoteServiceTest {
         when(voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.NO))
                 .thenReturn(0L);
 
-        var response = voteService.getVotingResult(agendaId);
+        VotingResultSummary expectedResult = new VotingResultSummary(agendaId, 0L, 0L, 0L, VotingResult.TIE);
 
-        assertThat(response.agendaId()).isEqualTo(agendaId);
-        assertThat(response.yesVotes()).isZero();
-        assertThat(response.noVotes()).isZero();
-        assertThat(response.totalVotes()).isZero();
-        assertThat(response.result()).isEqualTo(VotingResult.TIE);
+        var result = voteService.getVotingResult(agendaId);
+
+        assertThat(result).isEqualTo(expectedResult);
     }
 
     @Test

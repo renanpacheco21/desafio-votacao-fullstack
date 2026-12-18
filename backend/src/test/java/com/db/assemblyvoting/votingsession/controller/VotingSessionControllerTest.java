@@ -1,9 +1,11 @@
 package com.db.assemblyvoting.votingsession.controller;
 
+import com.db.assemblyvoting.api.v1.votingsession.controller.VotingSessionController;
+import com.db.assemblyvoting.api.v1.votingsession.dto.OpenVotingSessionRequest;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.votingsession.dto.OpenVotingSessionRequest;
-import com.db.assemblyvoting.votingsession.dto.VotingSessionResponse;
+import com.db.assemblyvoting.votingsession.application.command.OpenVotingSessionCommand;
+import com.db.assemblyvoting.votingsession.application.result.VotingSessionResult;
 import com.db.assemblyvoting.votingsession.enums.VotingSessionStatus;
 import com.db.assemblyvoting.votingsession.service.VotingSessionService;
 import tools.jackson.databind.ObjectMapper;
@@ -11,8 +13,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
@@ -43,22 +45,23 @@ class VotingSessionControllerTest {
     void shouldOpenVotingSessionSuccessfully() throws Exception {
         var agendaId = UUID.randomUUID();
         var sessionId = UUID.randomUUID();
+        var now = Instant.now();
 
         var request = new OpenVotingSessionRequest(5);
 
-        var response = new VotingSessionResponse(
+        var result = new VotingSessionResult(
                 sessionId,
                 agendaId,
-                Instant.now(),
-                Instant.now().plusSeconds(300),
+                now,
+                now.plusSeconds(300),
                 VotingSessionStatus.OPEN,
-                Instant.now()
+                now
         );
 
         when(votingSessionService.openVotingSession(
                 eq(agendaId),
-                any(OpenVotingSessionRequest.class)
-        )).thenReturn(response);
+                any(OpenVotingSessionCommand.class)
+        )).thenReturn(result);
 
         mockMvc.perform(post("/api/v1/agendas/{agendaId}/sessions", agendaId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -70,7 +73,7 @@ class VotingSessionControllerTest {
 
         verify(votingSessionService).openVotingSession(
                 eq(agendaId),
-                any(OpenVotingSessionRequest.class)
+                any(OpenVotingSessionCommand.class)
         );
     }
 
@@ -95,7 +98,7 @@ class VotingSessionControllerTest {
         var sessionId = UUID.randomUUID();
         var now = Instant.now();
 
-        var response = new VotingSessionResponse(
+        var result = new VotingSessionResult(
                 sessionId,
                 agendaId,
                 now,
@@ -105,7 +108,7 @@ class VotingSessionControllerTest {
         );
 
         when(votingSessionService.getVotingSession(agendaId, sessionId))
-                .thenReturn(response);
+                .thenReturn(result);
 
         mockMvc.perform(get(
                         "/api/v1/agendas/{agendaId}/sessions/{sessionId}",
@@ -146,7 +149,7 @@ class VotingSessionControllerTest {
         var sessionId = UUID.randomUUID();
         var now = Instant.now();
 
-        var response = new VotingSessionResponse(
+        var result = new VotingSessionResult(
                 sessionId,
                 agendaId,
                 now,
@@ -156,7 +159,7 @@ class VotingSessionControllerTest {
         );
 
         when(votingSessionService.getVotingSessionHistory(agendaId))
-                .thenReturn(List.of(response));
+                .thenReturn(List.of(result));
 
         mockMvc.perform(get("/api/v1/agendas/{agendaId}/sessions", agendaId))
                 .andExpect(status().isOk())

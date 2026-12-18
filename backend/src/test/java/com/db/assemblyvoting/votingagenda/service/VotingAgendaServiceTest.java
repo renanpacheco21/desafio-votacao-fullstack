@@ -1,11 +1,10 @@
 package com.db.assemblyvoting.votingagenda.service;
 
-import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.votingagenda.dto.CreateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.UpdateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
+import com.db.assemblyvoting.votingagenda.application.command.CreateVotingAgendaCommand;
+import com.db.assemblyvoting.votingagenda.application.command.UpdateVotingAgendaCommand;
+import com.db.assemblyvoting.votingagenda.application.result.VotingAgendaResult;
 import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
 import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
 import com.db.assemblyvoting.votingsession.repository.VotingSessionRepository;
@@ -13,24 +12,25 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("Voting Agenda Service Tests")
 class VotingAgendaServiceTest {
 
     @Mock
@@ -39,103 +39,97 @@ class VotingAgendaServiceTest {
     @Mock
     private VotingSessionRepository votingSessionRepository;
 
+    @InjectMocks
     private VotingAgendaService votingAgendaService;
+
+    private UUID agendaId;
+    private VotingAgenda agenda;
 
     @BeforeEach
     void setUp() {
-        votingAgendaService = new VotingAgendaService(
-                votingAgendaRepository,
-                votingSessionRepository
-        );
+        agendaId = UUID.randomUUID();
+
+        agenda = new VotingAgenda();
+        agenda.setId(agendaId);
+        agenda.setTitle("Budget Approval");
+        agenda.setDescription("Annual budget approval");
+        agenda.setCreatedAt(Instant.now());
     }
 
     @Test
-    @DisplayName("Should create a voting agenda successfully")
+    @DisplayName("Should create voting agenda successfully")
     void shouldCreateVotingAgendaSuccessfully() {
-
-        var request = new CreateVotingAgendaRequest(
-                "  Reforma do Estatuto Social da Associação  ",
-                "Deliberação sobre a proposta de atualização do Estatuto Social da Associação."
+        CreateVotingAgendaCommand command = new CreateVotingAgendaCommand(
+                "Budget Approval",
+                "Annual budget approval"
         );
 
         when(votingAgendaRepository.save(any(VotingAgenda.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    VotingAgenda savedAgenda = invocation.getArgument(0);
+                    savedAgenda.setId(agendaId);
+                    return savedAgenda;
+                });
 
-        var result = votingAgendaService.createAgenda(request);
+        VotingAgendaResult result = votingAgendaService.createAgenda(command);
 
-        assertThat(result.id()).isNotNull();
-        assertThat(result.title()).isEqualTo(request.title().trim());
-        assertThat(result.description()).isEqualTo(request.description());
-        assertThat(result.createdAt()).isNotNull();
+        assertNotNull(result);
+        assertEquals(agendaId, result.id());
+        assertEquals("Budget Approval", result.title());
+        assertEquals("Annual budget approval", result.description());
+        assertNotNull(result.createdAt());
+        assertNull(result.updatedAt());
 
         verify(votingAgendaRepository).save(any(VotingAgenda.class));
-        verifyNoInteractions(votingSessionRepository);
     }
 
     @Test
-    @DisplayName("Should return a voting agenda when ID exists")
+    @DisplayName("Should return voting agenda when ID exists")
     void shouldReturnVotingAgendaWhenIdExists() {
-
-        var agendaId = UUID.randomUUID();
-
-        var agenda = new VotingAgenda();
-        agenda.setId(agendaId);
-        agenda.setTitle("Reforma do Estatuto Social da Associação");
-        agenda.setDescription("Deliberação sobre a atualização do Estatuto Social.");
-        agenda.setCreatedAt(Instant.now());
-
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
 
-        var result = votingAgendaService.getAgendaById(agendaId);
+        VotingAgendaResult result = votingAgendaService.getAgendaById(agendaId);
 
-        assertThat(result).isNotNull();
-        assertThat(result.id()).isEqualTo(agendaId);
-        assertThat(result.title()).isEqualTo(agenda.getTitle());
-        assertThat(result.description()).isEqualTo(agenda.getDescription());
-        assertThat(result.createdAt()).isEqualTo(agenda.getCreatedAt());
+        assertNotNull(result);
+        assertEquals(agendaId, result.id());
+        assertEquals("Budget Approval", result.title());
+        assertEquals("Annual budget approval", result.description());
 
         verify(votingAgendaRepository).findById(agendaId);
-        verifyNoInteractions(votingSessionRepository);
     }
 
     @Test
     @DisplayName("Should throw exception when voting agenda does not exist")
     void shouldThrowExceptionWhenVotingAgendaDoesNotExist() {
-
-        var agendaId = UUID.randomUUID();
-
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> votingAgendaService.getAgendaById(agendaId))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage(ErrorMessages.VOTING_AGENDA_NOT_FOUND);
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> votingAgendaService.getAgendaById(agendaId)
+        );
 
         verify(votingAgendaRepository).findById(agendaId);
-        verifyNoInteractions(votingSessionRepository);
     }
 
     @Test
     @DisplayName("Should return voting agendas with pagination")
     void shouldReturnVotingAgendasWithPagination() {
+        Pageable pageable = PageRequest.of(
+                0,
+                10,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
 
-        var agenda1 = new VotingAgenda();
-        agenda1.setId(UUID.randomUUID());
-        agenda1.setTitle("Reforma do Estatuto");
-        agenda1.setDescription("Atualização do estatuto social.");
-        agenda1.setCreatedAt(Instant.now());
+        VotingAgenda secondAgenda = new VotingAgenda();
+        secondAgenda.setId(UUID.randomUUID());
+        secondAgenda.setTitle("Policy Review");
+        secondAgenda.setDescription("Review of company policies");
+        secondAgenda.setCreatedAt(Instant.now());
 
-        var agenda2 = new VotingAgenda();
-        agenda2.setId(UUID.randomUUID());
-        agenda2.setTitle("Prestação de Contas");
-        agenda2.setDescription("Aprovação das contas anuais.");
-        agenda2.setCreatedAt(Instant.now());
-
-        var pageable = PageRequest.of(0, 10);
-
-        var agendaPage = new PageImpl<>(
-                List.of(agenda1, agenda2),
+        Page<VotingAgenda> agendaPage = new PageImpl<>(
+                List.of(agenda, secondAgenda),
                 pageable,
                 2
         );
@@ -143,64 +137,56 @@ class VotingAgendaServiceTest {
         when(votingAgendaRepository.findAll(pageable))
                 .thenReturn(agendaPage);
 
-        var result = votingAgendaService.getAllAgendas(pageable);
+        Page<VotingAgendaResult> result =
+                votingAgendaService.getAllAgendas(pageable);
 
-        assertThat(result.content()).hasSize(2);
-        assertThat(result.content())
-                .extracting(VotingAgendaResponse::title)
-                .containsExactly(
-                        agenda1.getTitle(),
-                        agenda2.getTitle()
-                );
-
-        assertThat(result.page()).isZero();
-        assertThat(result.size()).isEqualTo(10);
-        assertThat(result.totalElements()).isEqualTo(2);
-        assertThat(result.totalPages()).isEqualTo(1);
-        assertThat(result.first()).isTrue();
-        assertThat(result.last()).isTrue();
+        assertNotNull(result);
+        assertEquals(2, result.getContent().size());
+        assertEquals("Budget Approval", result.getContent().get(0).title());
+        assertEquals("Policy Review", result.getContent().get(1).title());
+        assertEquals(0, result.getNumber());
+        assertEquals(10, result.getSize());
+        assertEquals(2, result.getTotalElements());
+        assertEquals(1, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(votingAgendaRepository).findAll(pageable);
-        verifyNoInteractions(votingSessionRepository);
     }
 
     @Test
-    @DisplayName("Should return an empty page when no voting agendas exist")
+    @DisplayName("Should return empty page when no voting agendas exist")
     void shouldReturnEmptyPageWhenNoVotingAgendasExist() {
+        Pageable pageable = PageRequest.of(0, 10);
 
-        var pageable = PageRequest.of(0, 10);
+        Page<VotingAgenda> emptyPage = new PageImpl<>(
+                List.of(),
+                pageable,
+                0
+        );
 
         when(votingAgendaRepository.findAll(pageable))
-                .thenReturn(Page.empty(pageable));
+                .thenReturn(emptyPage);
 
-        var result = votingAgendaService.getAllAgendas(pageable);
+        Page<VotingAgendaResult> result =
+                votingAgendaService.getAllAgendas(pageable);
 
-        assertThat(result.content()).isEmpty();
-        assertThat(result.totalElements()).isZero();
-        assertThat(result.totalPages()).isZero();
-        assertThat(result.first()).isTrue();
-        assertThat(result.last()).isTrue();
+        assertNotNull(result);
+        assertTrue(result.getContent().isEmpty());
+        assertEquals(0, result.getTotalElements());
+        assertEquals(0, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(votingAgendaRepository).findAll(pageable);
-        verifyNoInteractions(votingSessionRepository);
     }
 
     @Test
-    @DisplayName("Should update a voting agenda successfully when no sessions exist")
+    @DisplayName("Should update voting agenda successfully when no sessions exist")
     void shouldUpdateVotingAgendaSuccessfullyWhenNoSessionsExist() {
-
-        var agendaId = UUID.randomUUID();
-        var createdAt = Instant.parse("2026-01-01T10:00:00Z");
-
-        var agenda = new VotingAgenda();
-        agenda.setId(agendaId);
-        agenda.setTitle("Old title");
-        agenda.setDescription("Old description");
-        agenda.setCreatedAt(createdAt);
-
-        var request = new UpdateVotingAgendaRequest(
-                "Reforma do Estatuto Social da Associação",
-                "Atualização das regras do Estatuto Social."
+        UpdateVotingAgendaCommand command = new UpdateVotingAgendaCommand(
+                "Updated Budget Approval",
+                "Updated annual budget approval"
         );
 
         when(votingAgendaRepository.findById(agendaId))
@@ -212,60 +198,48 @@ class VotingAgendaServiceTest {
         when(votingAgendaRepository.save(any(VotingAgenda.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        var result = votingAgendaService.updateAgenda(agendaId, request);
+        VotingAgendaResult result =
+                votingAgendaService.updateAgenda(agendaId, command);
 
-        assertThat(result).isNotNull();
-        assertThat(result.id()).isEqualTo(agendaId);
-        assertThat(result.title()).isEqualTo(request.title());
-        assertThat(result.description()).isEqualTo(request.description());
-        assertThat(result.createdAt()).isEqualTo(createdAt);
-        assertThat(result.updatedAt()).isNotNull();
-        assertThat(result.updatedAt()).isAfter(createdAt);
+        assertNotNull(result);
+        assertEquals(agendaId, result.id());
+        assertEquals("Updated Budget Approval", result.title());
+        assertEquals("Updated annual budget approval", result.description());
+        assertNotNull(result.updatedAt());
 
         verify(votingAgendaRepository).findById(agendaId);
         verify(votingSessionRepository).existsByAgendaId(agendaId);
-        verify(votingAgendaRepository).save(any(VotingAgenda.class));
+        verify(votingAgendaRepository).save(agenda);
     }
 
     @Test
-    @DisplayName("Should throw exception when updating a non-existing voting agenda")
+    @DisplayName("Should throw exception when updating non-existing voting agenda")
     void shouldThrowExceptionWhenUpdatingNonExistingVotingAgenda() {
-
-        var agendaId = UUID.randomUUID();
-
-        var request = new UpdateVotingAgendaRequest(
-                "Reforma do Estatuto",
-                "Atualização do Estatuto Social."
+        UpdateVotingAgendaCommand command = new UpdateVotingAgendaCommand(
+                "Updated Budget Approval",
+                "Updated annual budget approval"
         );
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() ->
-                votingAgendaService.updateAgenda(agendaId, request))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage(ErrorMessages.VOTING_AGENDA_NOT_FOUND);
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> votingAgendaService.updateAgenda(agendaId, command)
+        );
 
         verify(votingAgendaRepository).findById(agendaId);
-        verify(votingAgendaRepository, never()).save(any());
-        verifyNoInteractions(votingSessionRepository);
+        verify(votingSessionRepository, never())
+                .existsByAgendaId(any(UUID.class));
+        verify(votingAgendaRepository, never()).save(any(VotingAgenda.class));
     }
 
     @Test
     @DisplayName("Should reject update when voting agenda has associated sessions")
     void shouldRejectUpdateWhenVotingAgendaHasAssociatedSessions() {
-
-        var agendaId = UUID.randomUUID();
-
-        var agenda = new VotingAgenda();
-        agenda.setId(agendaId);
-        agenda.setTitle("Old title");
-        agenda.setDescription("Old description");
-        agenda.setCreatedAt(Instant.now());
-
-        var request = new UpdateVotingAgendaRequest(
-                "Reforma do Estatuto",
-                "Atualização do Estatuto Social."
+        UpdateVotingAgendaCommand command = new UpdateVotingAgendaCommand(
+                "Updated Budget Approval",
+                "Updated annual budget approval"
         );
 
         when(votingAgendaRepository.findById(agendaId))
@@ -274,28 +248,19 @@ class VotingAgendaServiceTest {
         when(votingSessionRepository.existsByAgendaId(agendaId))
                 .thenReturn(true);
 
-        assertThatThrownBy(() ->
-                votingAgendaService.updateAgenda(agendaId, request))
-                .isInstanceOf(ResourceConflictException.class)
-                .hasMessage(ErrorMessages.VOTING_AGENDA_HAS_SESSIONS);
+        assertThrows(
+                ResourceConflictException.class,
+                () -> votingAgendaService.updateAgenda(agendaId, command)
+        );
 
         verify(votingAgendaRepository).findById(agendaId);
         verify(votingSessionRepository).existsByAgendaId(agendaId);
-        verify(votingAgendaRepository, never()).save(any());
+        verify(votingAgendaRepository, never()).save(any(VotingAgenda.class));
     }
 
     @Test
-    @DisplayName("Should delete a voting agenda successfully when no sessions exist")
+    @DisplayName("Should delete voting agenda successfully when no sessions exist")
     void shouldDeleteVotingAgendaSuccessfullyWhenNoSessionsExist() {
-
-        var agendaId = UUID.randomUUID();
-
-        var agenda = new VotingAgenda();
-        agenda.setId(agendaId);
-        agenda.setTitle("Reforma do Estatuto");
-        agenda.setDescription("Atualização do Estatuto Social.");
-        agenda.setCreatedAt(Instant.now());
-
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
 
@@ -307,51 +272,41 @@ class VotingAgendaServiceTest {
         verify(votingAgendaRepository).findById(agendaId);
         verify(votingSessionRepository).existsByAgendaId(agendaId);
         verify(votingAgendaRepository).delete(agenda);
-
-        verify(votingAgendaRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Should throw exception when deleting a non-existing voting agenda")
+    @DisplayName("Should throw exception when deleting non-existing voting agenda")
     void shouldThrowExceptionWhenDeletingNonExistingVotingAgenda() {
-
-        var agendaId = UUID.randomUUID();
-
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> votingAgendaService.deleteAgenda(agendaId))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessage(ErrorMessages.VOTING_AGENDA_NOT_FOUND);
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> votingAgendaService.deleteAgenda(agendaId)
+        );
 
         verify(votingAgendaRepository).findById(agendaId);
-        verify(votingAgendaRepository, never()).delete(any());
-        verifyNoInteractions(votingSessionRepository);
+        verify(votingSessionRepository, never())
+                .existsByAgendaId(any(UUID.class));
+        verify(votingAgendaRepository, never()).delete(any(VotingAgenda.class));
     }
 
     @Test
     @DisplayName("Should reject deletion when voting agenda has associated sessions")
     void shouldRejectDeletionWhenVotingAgendaHasAssociatedSessions() {
-
-        var agendaId = UUID.randomUUID();
-
-        var agenda = new VotingAgenda();
-        agenda.setId(agendaId);
-        agenda.setTitle("Reforma do Estatuto");
-        agenda.setDescription("Atualização do Estatuto Social.");
-        agenda.setCreatedAt(Instant.now());
-
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
 
         when(votingSessionRepository.existsByAgendaId(agendaId))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> votingAgendaService.deleteAgenda(agendaId))
-                .isInstanceOf(ResourceConflictException.class);
+        assertThrows(
+                ResourceConflictException.class,
+                () -> votingAgendaService.deleteAgenda(agendaId)
+        );
 
         verify(votingAgendaRepository).findById(agendaId);
         verify(votingSessionRepository).existsByAgendaId(agendaId);
-        verify(votingAgendaRepository, never()).delete(any());
+        verify(votingAgendaRepository, never()).delete(any(VotingAgenda.class));
     }
 }

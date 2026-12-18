@@ -3,9 +3,9 @@ package com.db.assemblyvoting.vote.service;
 import com.db.assemblyvoting.associate.service.AssociateService;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.vote.dto.CastVoteRequest;
-import com.db.assemblyvoting.vote.dto.VoteResponse;
-import com.db.assemblyvoting.vote.dto.VotingResultResponse;
+import com.db.assemblyvoting.vote.application.command.CastVoteCommand;
+import com.db.assemblyvoting.vote.application.result.VoteResult;
+import com.db.assemblyvoting.vote.application.result.VotingResultSummary;
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.vote.enums.VotingResult;
 import com.db.assemblyvoting.vote.repository.VoteRepository;
@@ -25,14 +25,14 @@ public class VoteService {
     private final AssociateService associateService;
     private final VotePersistenceService votePersistenceService;
 
-    public VoteResponse castVote(UUID agendaId, UUID sessionId, CastVoteRequest request) {
-        associateService.validateCpfEligibility(request.cpf());
+    public VoteResult castVote(UUID agendaId, UUID sessionId, CastVoteCommand command) {
+        associateService.validateCpfEligibility(command.cpf());
 
-        return votePersistenceService.castVote(agendaId, sessionId, request);
+        return votePersistenceService.castVote(agendaId, sessionId, command);
     }
 
     @Transactional(readOnly = true)
-    public VotingResultResponse getVotingResult(UUID agendaId) {
+    public VotingResultSummary getVotingResult(UUID agendaId) {
         validateAgendaExists(agendaId);
 
         var yesVotes = voteRepository.countByAgendaIdAndChoice(agendaId, VoteChoice.YES);
@@ -41,7 +41,7 @@ public class VoteService {
 
         var result = calculateResult(yesVotes, noVotes);
 
-        return new VotingResultResponse(
+        return new VotingResultSummary(
                 agendaId,
                 yesVotes,
                 noVotes,

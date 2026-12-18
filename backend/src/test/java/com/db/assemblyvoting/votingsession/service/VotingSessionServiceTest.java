@@ -5,7 +5,8 @@ import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
 import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
 import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
-import com.db.assemblyvoting.votingsession.dto.OpenVotingSessionRequest;
+import com.db.assemblyvoting.votingsession.application.command.OpenVotingSessionCommand;
+import com.db.assemblyvoting.votingsession.application.result.VotingSessionResult;
 import com.db.assemblyvoting.votingsession.enums.VotingSessionStatus;
 import com.db.assemblyvoting.votingsession.model.VotingSession;
 import com.db.assemblyvoting.votingsession.repository.VotingSessionRepository;
@@ -58,7 +59,7 @@ class VotingSessionServiceTest {
         when(votingSessionRepository.saveAndFlush(any(VotingSession.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        var response = votingSessionService.openVotingSession(agendaId, new OpenVotingSessionRequest(null));
+        var result = votingSessionService.openVotingSession(agendaId, new OpenVotingSessionCommand(null));
 
         var captor = ArgumentCaptor.forClass(VotingSession.class);
 
@@ -66,9 +67,9 @@ class VotingSessionServiceTest {
 
         var savedSession = captor.getValue();
 
-        assertThat(response.id()).isNotNull();
-        assertThat(response.agendaId()).isEqualTo(agendaId);
-        assertThat(response.status()).isEqualTo(VotingSessionStatus.OPEN);
+        assertThat(result.id()).isNotNull();
+        assertThat(result.agendaId()).isEqualTo(agendaId);
+        assertThat(result.status()).isEqualTo(VotingSessionStatus.OPEN);
 
         assertThat(savedSession.getStartsAt()).isNotNull();
         assertThat(savedSession.getEndsAt()).isNotNull();
@@ -96,7 +97,7 @@ class VotingSessionServiceTest {
         when(votingSessionRepository.saveAndFlush(any(VotingSession.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        var response = votingSessionService.openVotingSession(agendaId, new OpenVotingSessionRequest(durationInMinutes));
+        var result = votingSessionService.openVotingSession(agendaId, new OpenVotingSessionCommand(durationInMinutes));
 
         var captor = ArgumentCaptor.forClass(VotingSession.class);
 
@@ -104,9 +105,9 @@ class VotingSessionServiceTest {
 
         var savedSession = captor.getValue();
 
-        assertThat(response.status()).isEqualTo(VotingSessionStatus.OPEN);
+        assertThat(result.status()).isEqualTo(VotingSessionStatus.OPEN);
         assertThat(Duration.between(savedSession.getStartsAt(), savedSession.getEndsAt()).toMinutes()).isEqualTo(durationInMinutes);
-        assertThat(response.agendaId()).isEqualTo(agendaId);
+        assertThat(result.agendaId()).isEqualTo(agendaId);
     }
 
     @Test
@@ -123,7 +124,7 @@ class VotingSessionServiceTest {
         when(votingSessionRepository.existsByAgendaIdAndStatus(agendaId, VotingSessionStatus.OPEN))
                 .thenReturn(true);
 
-        Executable action = () -> votingSessionService.openVotingSession(agendaId, new OpenVotingSessionRequest(5));
+        Executable action = () -> votingSessionService.openVotingSession(agendaId, new OpenVotingSessionCommand(5));
 
         assertThatThrownBy(action::execute)
                 .isInstanceOf(ResourceConflictException.class)
@@ -140,7 +141,7 @@ class VotingSessionServiceTest {
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.empty());
 
-        Executable action = () -> votingSessionService.openVotingSession(agendaId, new OpenVotingSessionRequest(5));
+        Executable action = () -> votingSessionService.openVotingSession(agendaId, new OpenVotingSessionCommand(5));
 
         assertThatThrownBy(action::execute)
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -193,12 +194,12 @@ class VotingSessionServiceTest {
         when(votingSessionRepository.findAllByAgendaIdOrderByCreatedAtDesc(agendaId))
                 .thenReturn(List.of(session));
 
-        var response = votingSessionService.getVotingSessionHistory(agendaId);
+        List<VotingSessionResult> results = votingSessionService.getVotingSessionHistory(agendaId);
 
-        assertThat(response).hasSize(1);
-        assertThat(response.getFirst().id()).isEqualTo(session.getId());
-        assertThat(response.getFirst().agendaId()).isEqualTo(agendaId);
-        assertThat(response.getFirst().status()).isEqualTo(VotingSessionStatus.CLOSED);
+        assertThat(results).hasSize(1);
+        assertThat(results.getFirst().id()).isEqualTo(session.getId());
+        assertThat(results.getFirst().agendaId()).isEqualTo(agendaId);
+        assertThat(results.getFirst().status()).isEqualTo(VotingSessionStatus.CLOSED);
 
         verify(votingAgendaRepository).findById(agendaId);
         verify(votingSessionRepository).findAllByAgendaIdOrderByCreatedAtDesc(agendaId);

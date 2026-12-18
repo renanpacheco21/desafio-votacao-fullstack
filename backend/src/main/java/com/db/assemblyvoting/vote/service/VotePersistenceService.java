@@ -4,8 +4,8 @@ import com.db.assemblyvoting.associate.service.AssociatePersistenceService;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.vote.dto.CastVoteRequest;
-import com.db.assemblyvoting.vote.dto.VoteResponse;
+import com.db.assemblyvoting.vote.application.command.CastVoteCommand;
+import com.db.assemblyvoting.vote.application.result.VoteResult;
 import com.db.assemblyvoting.vote.model.Vote;
 import com.db.assemblyvoting.vote.repository.VoteRepository;
 import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
@@ -31,7 +31,7 @@ public class VotePersistenceService {
     private final AssociatePersistenceService associatePersistenceService;
 
     @Transactional
-    public VoteResponse castVote(UUID agendaId, UUID sessionId, CastVoteRequest request) {
+    public VoteResult castVote(UUID agendaId, UUID sessionId, CastVoteCommand command) {
         var agenda = votingAgendaRepository.findById(agendaId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
 
@@ -48,7 +48,7 @@ public class VotePersistenceService {
             throw new ResourceConflictException(ErrorMessages.VOTING_SESSION_EXPIRED);
         }
 
-        var associate = associatePersistenceService.getOrCreate(request.cpf());
+        var associate = associatePersistenceService.getOrCreate(command.cpf());
 
         if (voteRepository.existsByAgendaIdAndAssociate_Id(agendaId, associate.getId())) {
             throw new ResourceConflictException(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
@@ -59,12 +59,12 @@ public class VotePersistenceService {
         vote.setAgenda(agenda);
         vote.setSession(session);
         vote.setAssociate(associate);
-        vote.setChoice(request.choice());
+        vote.setChoice(command.choice());
         vote.setCreatedAt(voteTime);
 
         try {
             var savedVote = voteRepository.saveAndFlush(vote);
-            return VoteResponse.fromEntity(savedVote);
+            return VoteResult.fromEntity(savedVote);
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uq_votes_agenda_associate")) {
                 throw new ResourceConflictException(ErrorMessages.ASSOCIATE_ALREADY_VOTED);

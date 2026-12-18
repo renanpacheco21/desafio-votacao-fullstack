@@ -6,7 +6,7 @@ import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.common.utils.TestDataFactory;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.vote.dto.CastVoteRequest;
+import com.db.assemblyvoting.vote.application.command.CastVoteCommand;
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.vote.model.Vote;
 import com.db.assemblyvoting.vote.repository.VoteRepository;
@@ -84,7 +84,7 @@ class VotePersistenceServiceTest {
     @Test
     @DisplayName("Should cast a vote successfully")
     void shouldCastVoteSuccessfully() {
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -97,15 +97,15 @@ class VotePersistenceServiceTest {
         when(voteRepository.saveAndFlush(any(Vote.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        var response = votePersistenceService.castVote(agendaId, sessionId, request);
+        var result = votePersistenceService.castVote(agendaId, sessionId, command);
 
-        assertThat(response).isNotNull();
-        assertThat(response.agendaId()).isEqualTo(agendaId);
-        assertThat(response.sessionId()).isEqualTo(sessionId);
-        assertThat(response.associateId()).isEqualTo(associateId);
-        assertThat(response.choice()).isEqualTo(VoteChoice.YES);
-        assertThat(response.id()).isNotNull();
-        assertThat(response.createdAt()).isNotNull();
+        assertThat(result).isNotNull();
+        assertThat(result.agendaId()).isEqualTo(agendaId);
+        assertThat(result.sessionId()).isEqualTo(sessionId);
+        assertThat(result.associateId()).isEqualTo(associateId);
+        assertThat(result.choice()).isEqualTo(VoteChoice.YES);
+        assertThat(result.id()).isNotNull();
+        assertThat(result.createdAt()).isNotNull();
 
         var voteCaptor = ArgumentCaptor.forClass(Vote.class);
 
@@ -125,13 +125,13 @@ class VotePersistenceServiceTest {
     @Test
     @DisplayName("Should throw an exception when the agenda does not exist")
     void shouldThrowExceptionWhenAgendaDoesNotExist() {
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() ->
-                votePersistenceService.castVote(agendaId, sessionId, request)
+                votePersistenceService.castVote(agendaId, sessionId, command)
         )
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage(ErrorMessages.VOTING_AGENDA_NOT_FOUND);
@@ -143,7 +143,7 @@ class VotePersistenceServiceTest {
     @Test
     @DisplayName("Should throw an exception when the session does not belong to the agenda")
     void shouldThrowExceptionWhenSessionDoesNotBelongToAgenda() {
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -151,7 +151,7 @@ class VotePersistenceServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() ->
-                votePersistenceService.castVote(agendaId, sessionId, request)
+                votePersistenceService.castVote(agendaId, sessionId, command)
         )
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage(ErrorMessages.VOTING_SESSION_NOT_FOUND);
@@ -164,7 +164,7 @@ class VotePersistenceServiceTest {
     void shouldRejectVoteWhenSessionIsNotOpen() {
         session.setStatus(VotingSessionStatus.CLOSED);
 
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -172,7 +172,7 @@ class VotePersistenceServiceTest {
                 .thenReturn(Optional.of(session));
 
         assertThatThrownBy(() ->
-                votePersistenceService.castVote(agendaId, sessionId, request)
+                votePersistenceService.castVote(agendaId, sessionId, command)
         )
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessage(ErrorMessages.VOTING_SESSION_NOT_OPEN);
@@ -185,7 +185,7 @@ class VotePersistenceServiceTest {
     void shouldRejectVoteWhenSessionHasExpired() {
         session.setEndsAt(Instant.now().minusSeconds(10));
 
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -193,7 +193,7 @@ class VotePersistenceServiceTest {
                 .thenReturn(Optional.of(session));
 
         assertThatThrownBy(() ->
-                votePersistenceService.castVote(agendaId, sessionId, request)
+                votePersistenceService.castVote(agendaId, sessionId, command)
         )
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessage(ErrorMessages.VOTING_SESSION_EXPIRED);
@@ -204,7 +204,7 @@ class VotePersistenceServiceTest {
     @Test
     @DisplayName("Should reject a second vote from the same associate on the agenda")
     void shouldRejectDuplicateVoteFromAssociate() {
-        var request = new CastVoteRequest(cpf, VoteChoice.NO);
+        var command = new CastVoteCommand(cpf, VoteChoice.NO);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -216,7 +216,7 @@ class VotePersistenceServiceTest {
                 .thenReturn(true);
 
         assertThatThrownBy(() ->
-                votePersistenceService.castVote(agendaId, sessionId, request)
+                votePersistenceService.castVote(agendaId, sessionId, command)
         )
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessage(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
@@ -227,7 +227,7 @@ class VotePersistenceServiceTest {
     @Test
     @DisplayName("Should reject a duplicate vote when database constraint is violated")
     void shouldRejectDuplicateVoteWhenDatabaseConstraintIsViolated() {
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         when(votingAgendaRepository.findById(agendaId))
                 .thenReturn(Optional.of(agenda));
@@ -241,7 +241,7 @@ class VotePersistenceServiceTest {
                 .thenThrow(new DataIntegrityViolationException("duplicate key violates constraint uq_votes_agenda_associate"));
 
         assertThatThrownBy(() ->
-                votePersistenceService.castVote(agendaId, sessionId, request)
+                votePersistenceService.castVote(agendaId, sessionId, command)
         )
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessage(ErrorMessages.ASSOCIATE_ALREADY_VOTED);
@@ -252,7 +252,7 @@ class VotePersistenceServiceTest {
     @Test
     @DisplayName("Should propagate unrelated data integrity violations")
     void shouldPropagateUnrelatedDataIntegrityViolation() {
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
 
         var exception = new DataIntegrityViolationException("violates constraint fk_votes_associate");
 
@@ -268,7 +268,7 @@ class VotePersistenceServiceTest {
                 .thenThrow(exception);
 
         assertThatThrownBy(() ->
-                votePersistenceService.castVote(agendaId, sessionId, request)
+                votePersistenceService.castVote(agendaId, sessionId, command)
         )
                 .isSameAs(exception);
     }

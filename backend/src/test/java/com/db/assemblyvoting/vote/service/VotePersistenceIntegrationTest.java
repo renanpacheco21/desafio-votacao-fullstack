@@ -4,7 +4,7 @@ import com.db.assemblyvoting.associate.repository.AssociateRepository;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.common.utils.TestDataFactory;
 import com.db.assemblyvoting.exception.ResourceConflictException;
-import com.db.assemblyvoting.vote.dto.CastVoteRequest;
+import com.db.assemblyvoting.vote.application.command.CastVoteCommand;
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.vote.repository.VoteRepository;
 import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
@@ -24,7 +24,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -89,30 +93,31 @@ class VotePersistenceIntegrationTest {
 
     @Test
     void shouldPersistVoteSuccessfully() {
-        var request = new CastVoteRequest(TestDataFactory.generateValidCpf(), VoteChoice.YES);
+        var command = new CastVoteCommand(TestDataFactory.generateValidCpf(), VoteChoice.YES);
 
-        var response = votePersistenceService.castVote(agendaId, sessionId, request);
+        var result = votePersistenceService.castVote(agendaId, sessionId, command);
 
-        assertNotNull(response.id());
-        assertEquals(agendaId, response.agendaId());
-        assertEquals(sessionId, response.sessionId());
-        assertEquals(VoteChoice.YES, response.choice());
+        assertNotNull(result.id());
+        assertEquals(agendaId, result.agendaId());
+        assertEquals(sessionId, result.sessionId());
+        assertEquals(VoteChoice.YES, result.choice());
 
         assertEquals(1, voteRepository.countByAgendaId(agendaId));
-        assertTrue(associateRepository.findByCpf(request.cpf()).isPresent());
+        assertTrue(associateRepository.findByCpf(command.cpf()).isPresent());
     }
 
     @Test
     void shouldRejectSecondVoteFromSameAssociateOnSameAgenda() {
         var cpf = TestDataFactory.generateValidCpf();
-        var firstRequest = new CastVoteRequest(cpf, VoteChoice.YES);
-        var secondRequest = new CastVoteRequest(cpf, VoteChoice.NO);
 
-        votePersistenceService.castVote(agendaId, sessionId, firstRequest);
+        var firstCommand = new CastVoteCommand(cpf, VoteChoice.YES);
+        var secondCommand = new CastVoteCommand(cpf, VoteChoice.NO);
+
+        votePersistenceService.castVote(agendaId, sessionId, firstCommand);
 
         var exception = assertThrows(
                 ResourceConflictException.class,
-                () -> votePersistenceService.castVote(agendaId, sessionId, secondRequest)
+                () -> votePersistenceService.castVote(agendaId, sessionId, secondCommand)
         );
 
         assertEquals(ErrorMessages.ASSOCIATE_ALREADY_VOTED, exception.getMessage());
@@ -124,17 +129,17 @@ class VotePersistenceIntegrationTest {
             throws Exception {
 
         var cpf = TestDataFactory.generateValidCpf();
-        var request = new CastVoteRequest(cpf, VoteChoice.YES);
+        var command = new CastVoteCommand(cpf, VoteChoice.YES);
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
             Future<Boolean> firstAttempt = executor.submit(
-                    () -> attemptVote(request, ready, start)
+                    () -> attemptVote(command, ready, start)
             );
 
             Future<Boolean> secondAttempt = executor.submit(
-                    () -> attemptVote(request, ready, start)
+                    () -> attemptVote(command, ready, start)
             );
 
             assertTrue(ready.await(10, TimeUnit.SECONDS));
@@ -154,16 +159,15 @@ class VotePersistenceIntegrationTest {
     void shouldRejectVoteFromSameAssociateInAnotherSessionOfSameAgenda() {
         var cpf = TestDataFactory.generateValidCpf();
 
-        var firstRequest = new CastVoteRequest(cpf, VoteChoice.YES);
-        var secondRequest = new CastVoteRequest(cpf, VoteChoice.NO);
+        var firstCommand = new CastVoteCommand(cpf, VoteChoice.YES);
+        var secondCommand = new CastVoteCommand(cpf, VoteChoice.NO);
 
-        votePersistenceService.castVote(agendaId, sessionId, firstRequest);
+        votePersistenceService.castVote(agendaId, sessionId, firstCommand);
 
         var firstSession = votingSessionRepository.findById(sessionId)
                 .orElseThrow();
 
         firstSession.setStatus(VotingSessionStatus.CLOSED);
-
         votingSessionRepository.saveAndFlush(firstSession);
 
         var now = Instant.now();
@@ -180,15 +184,18 @@ class VotePersistenceIntegrationTest {
 
         var exception = assertThrows(
                 ResourceConflictException.class,
-                () -> castVoteInAnotherSession(savedSession, secondRequest)
+                () -> votePersistenceService.castVote(
+                        agendaId,
+                        savedSession.getId(),
+                        secondCommand
+                )
         );
 
         assertEquals(ErrorMessages.ASSOCIATE_ALREADY_VOTED, exception.getMessage());
         assertEquals(1, voteRepository.countByAgendaId(agendaId));
     }
 
-    private boolean attemptVote(CastVoteRequest request, CountDownLatch ready, CountDownLatch start
-    ) throws InterruptedException {
+    private boolean attemptVote(CastVoteCommand command, CountDownLatch ready, CountDownLatch start) throws InterruptedException {
 
         ready.countDown();
 
@@ -197,15 +204,10 @@ class VotePersistenceIntegrationTest {
         }
 
         try {
-            votePersistenceService.castVote(agendaId, sessionId, request);
-
+            votePersistenceService.castVote(agendaId, sessionId, command);
             return true;
         } catch (ResourceConflictException _) {
             return false;
         }
-    }
-
-    private void castVoteInAnotherSession(VotingSession session, CastVoteRequest request) {
-        votePersistenceService.castVote(agendaId, session.getId(), request);
     }
 }

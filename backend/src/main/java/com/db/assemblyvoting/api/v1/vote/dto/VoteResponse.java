@@ -1,4 +1,4 @@
-package com.db.assemblyvoting.vote.dto;
+package com.db.assemblyvoting.api.v1.vote.dto;
 
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.vote.model.Vote;

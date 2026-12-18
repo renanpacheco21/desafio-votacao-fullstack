@@ -1,13 +1,15 @@
 package com.db.assemblyvoting.votingagenda.controller;
 
+import com.db.assemblyvoting.api.v1.votingagenda.controller.VotingAgendaController;
+import com.db.assemblyvoting.api.v1.votingagenda.dto.CreateVotingAgendaRequest;
+import com.db.assemblyvoting.api.v1.votingagenda.dto.UpdateVotingAgendaRequest;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
-import com.db.assemblyvoting.common.dto.PageResponse;
 import com.db.assemblyvoting.exception.GlobalExceptionHandler;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.votingagenda.dto.CreateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.UpdateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
+import com.db.assemblyvoting.votingagenda.application.command.CreateVotingAgendaCommand;
+import com.db.assemblyvoting.votingagenda.application.command.UpdateVotingAgendaCommand;
+import com.db.assemblyvoting.votingagenda.application.result.VotingAgendaResult;
 import com.db.assemblyvoting.votingagenda.service.VotingAgendaService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,7 +17,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,6 +32,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -58,7 +64,7 @@ class VotingAgendaControllerTest {
                 "Descrição da pauta e votação"
         );
 
-        var response = new VotingAgendaResponse(
+        var result = new VotingAgendaResult(
                 agendaId,
                 request.title(),
                 request.description(),
@@ -66,8 +72,8 @@ class VotingAgendaControllerTest {
                 null
         );
 
-        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
-                .thenReturn(response);
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaCommand.class)))
+                .thenReturn(result);
 
         mockMvc.perform(post("/api/v1/agendas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -77,12 +83,12 @@ class VotingAgendaControllerTest {
                 .andExpect(jsonPath("$.title").value(request.title()))
                 .andExpect(jsonPath("$.description").value(request.description()));
 
-        var captor = ArgumentCaptor.forClass(CreateVotingAgendaRequest.class);
+        var captor = ArgumentCaptor.forClass(CreateVotingAgendaCommand.class);
         verify(votingAgendaService).createAgenda(captor.capture());
 
-        var capturedRequest = captor.getValue();
-        assertThat(capturedRequest.title()).isEqualTo(request.title());
-        assertThat(capturedRequest.description()).isEqualTo(request.description());
+        var capturedCommand = captor.getValue();
+        assertThat(capturedCommand.title()).isEqualTo(request.title());
+        assertThat(capturedCommand.description()).isEqualTo(request.description());
     }
 
     @Test
@@ -169,7 +175,7 @@ class VotingAgendaControllerTest {
                 "D".repeat(5000)
         );
 
-        var response = new VotingAgendaResponse(
+        var result = new VotingAgendaResult(
                 agendaId,
                 request.title(),
                 request.description(),
@@ -177,8 +183,8 @@ class VotingAgendaControllerTest {
                 null
         );
 
-        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
-                .thenReturn(response);
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaCommand.class)))
+                .thenReturn(result);
 
         mockMvc.perform(post("/api/v1/agendas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -201,7 +207,7 @@ class VotingAgendaControllerTest {
                 null
         );
 
-        var response = new VotingAgendaResponse(
+        var result = new VotingAgendaResult(
                 agendaId,
                 request.title(),
                 request.description(),
@@ -209,8 +215,8 @@ class VotingAgendaControllerTest {
                 null
         );
 
-        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
-                .thenReturn(response);
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaCommand.class)))
+                .thenReturn(result);
 
         mockMvc.perform(post("/api/v1/agendas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -233,7 +239,7 @@ class VotingAgendaControllerTest {
                 "Descrição da pauta e votação"
         );
 
-        var response = new VotingAgendaResponse(
+        var result = new VotingAgendaResult(
                 agendaId,
                 request.title(),
                 request.description(),
@@ -241,8 +247,8 @@ class VotingAgendaControllerTest {
                 null
         );
 
-        when(votingAgendaService.createAgenda(any(CreateVotingAgendaRequest.class)))
-                .thenReturn(response);
+        when(votingAgendaService.createAgenda(any(CreateVotingAgendaCommand.class)))
+                .thenReturn(result);
 
         mockMvc.perform(post("/api/v1/agendas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -252,12 +258,12 @@ class VotingAgendaControllerTest {
                 .andExpect(jsonPath("$.title").value(request.title()))
                 .andExpect(jsonPath("$.description").value(request.description()));
 
-        var captor = ArgumentCaptor.forClass(CreateVotingAgendaRequest.class);
+        var captor = ArgumentCaptor.forClass(CreateVotingAgendaCommand.class);
         verify(votingAgendaService, times(1)).createAgenda(captor.capture());
 
-        var capturedRequest = captor.getValue();
-        assertThat(capturedRequest.title()).isEqualTo(request.title());
-        assertThat(capturedRequest.description()).isEqualTo(request.description());
+        var capturedCommand = captor.getValue();
+        assertThat(capturedCommand.title()).isEqualTo(request.title());
+        assertThat(capturedCommand.description()).isEqualTo(request.description());
     }
 
     @Test
@@ -267,7 +273,7 @@ class VotingAgendaControllerTest {
         var agendaId = UUID.randomUUID();
         var createdAt = Instant.parse("2026-12-07T12:00:00Z");
 
-        var response = new VotingAgendaResponse(
+        var result = new VotingAgendaResult(
                 agendaId,
                 "Pauta geral",
                 "Descrição da pauta",
@@ -276,13 +282,13 @@ class VotingAgendaControllerTest {
         );
 
         when(votingAgendaService.getAgendaById(agendaId))
-                .thenReturn(response);
+                .thenReturn(result);
 
         mockMvc.perform(get("/api/v1/agendas/{id}", agendaId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(agendaId.toString()))
-                .andExpect(jsonPath("$.title").value(response.title()))
-                .andExpect(jsonPath("$.description").value(response.description()))
+                .andExpect(jsonPath("$.title").value(result.title()))
+                .andExpect(jsonPath("$.description").value(result.description()))
                 .andExpect(jsonPath("$.createdAt").value(createdAt.toString()));
     }
 
@@ -309,7 +315,7 @@ class VotingAgendaControllerTest {
         var agendaId = UUID.randomUUID();
         var createdAt = Instant.parse("2026-12-07T12:00:00Z");
 
-        var response = new VotingAgendaResponse(
+        var result = new VotingAgendaResult(
                 agendaId,
                 "Pauta geral",
                 "Descrição da pauta",
@@ -318,7 +324,7 @@ class VotingAgendaControllerTest {
         );
 
         when(votingAgendaService.getAgendaById(any(UUID.class)))
-                .thenReturn(response);
+                .thenReturn(result);
 
         mockMvc.perform(get("/api/v1/agendas/{id}", agendaId))
                 .andExpect(status().isOk());
@@ -345,7 +351,7 @@ class VotingAgendaControllerTest {
     @DisplayName("Should return 200 when listing voting agendas successfully")
     void shouldReturnOkWhenListingVotingAgendasSuccessfully() throws Exception {
 
-        var agenda1 = new VotingAgendaResponse(
+        var agenda1 = new VotingAgendaResult(
                 UUID.randomUUID(),
                 "Reforma do Estatuto",
                 "Votação sobre o estatuto",
@@ -353,7 +359,7 @@ class VotingAgendaControllerTest {
                 null
         );
 
-        var agenda2 = new VotingAgendaResponse(
+        var agenda2 = new VotingAgendaResult(
                 UUID.randomUUID(),
                 "Nova Diretoria",
                 "Eleição da nova diretoria",
@@ -361,18 +367,14 @@ class VotingAgendaControllerTest {
                 null
         );
 
-        var pageResponse = new PageResponse<>(
+        Page<VotingAgendaResult> page = new PageImpl<>(
                 List.of(agenda1, agenda2),
-                0,
-                10,
-                2,
-                1,
-                true,
-                true
+                PageRequest.of(0, 10),
+                2
         );
 
         when(votingAgendaService.getAllAgendas(any(Pageable.class)))
-                .thenReturn(pageResponse);
+                .thenReturn(page);
 
         mockMvc.perform(get("/api/v1/agendas"))
                 .andExpect(status().isOk())
@@ -411,16 +413,18 @@ class VotingAgendaControllerTest {
                 "Descrição atualizada"
         );
 
-        var response = new VotingAgendaResponse(
+        var result = new VotingAgendaResult(
                 agendaId,
-                "Pauta atualizada",
-                "Descrição atualizada",
+                request.title(),
+                request.description(),
                 Instant.parse("2026-12-07T12:00:00Z"),
                 Instant.parse("2026-12-08T12:00:00Z")
         );
 
-        when(votingAgendaService.updateAgenda(eq(agendaId), any(UpdateVotingAgendaRequest.class)))
-                .thenReturn(response);
+        when(votingAgendaService.updateAgenda(
+                eq(agendaId),
+                any(UpdateVotingAgendaCommand.class)
+        )).thenReturn(result);
 
         mockMvc.perform(put("/api/v1/agendas/{id}", agendaId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -442,8 +446,12 @@ class VotingAgendaControllerTest {
                 "Descrição atualizada"
         );
 
-        when(votingAgendaService.updateAgenda(eq(agendaId), any(UpdateVotingAgendaRequest.class)))
-                .thenThrow(new ResourceConflictException(ErrorMessages.VOTING_AGENDA_HAS_SESSIONS));
+        when(votingAgendaService.updateAgenda(
+                eq(agendaId),
+                any(UpdateVotingAgendaCommand.class)
+        )).thenThrow(
+                new ResourceConflictException(ErrorMessages.VOTING_AGENDA_HAS_SESSIONS)
+        );
 
         mockMvc.perform(put("/api/v1/agendas/{id}", agendaId)
                         .contentType(MediaType.APPLICATION_JSON)

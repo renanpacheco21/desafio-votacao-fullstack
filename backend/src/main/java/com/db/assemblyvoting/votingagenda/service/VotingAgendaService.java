@@ -1,16 +1,16 @@
 package com.db.assemblyvoting.votingagenda.service;
 
 import com.db.assemblyvoting.common.constants.ErrorMessages;
-import com.db.assemblyvoting.common.dto.PageResponse;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.votingagenda.dto.CreateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.UpdateVotingAgendaRequest;
-import com.db.assemblyvoting.votingagenda.dto.VotingAgendaResponse;
+import com.db.assemblyvoting.votingagenda.application.command.CreateVotingAgendaCommand;
+import com.db.assemblyvoting.votingagenda.application.command.UpdateVotingAgendaCommand;
+import com.db.assemblyvoting.votingagenda.application.result.VotingAgendaResult;
 import com.db.assemblyvoting.votingagenda.model.VotingAgenda;
 import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
 import com.db.assemblyvoting.votingsession.repository.VotingSessionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,41 +26,39 @@ public class VotingAgendaService {
     private final VotingSessionRepository votingSessionRepository;
 
     @Transactional
-    public VotingAgendaResponse createAgenda(CreateVotingAgendaRequest request) {
+    public VotingAgendaResult createAgenda(CreateVotingAgendaCommand command) {
         VotingAgenda agenda = new VotingAgenda();
 
         agenda.setId(UUID.randomUUID());
-        agenda.setTitle(request.title().trim());
-        agenda.setDescription(request.description());
+        agenda.setTitle(command.title().trim());
+        agenda.setDescription(command.description());
         agenda.setCreatedAt(Instant.now());
 
-        return VotingAgendaResponse.fromEntity(votingAgendaRepository.save(agenda));
+        return VotingAgendaResult.fromEntity(votingAgendaRepository.save(agenda));
     }
 
     @Transactional(readOnly = true)
-    public VotingAgendaResponse getAgendaById(UUID id) {
-        return VotingAgendaResponse.fromEntity(findAgendaById(id));
+    public VotingAgendaResult getAgendaById(UUID id) {
+        return VotingAgendaResult.fromEntity(findAgendaById(id));
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<VotingAgendaResponse> getAllAgendas(Pageable pageable) {
-        return PageResponse.from(
-                votingAgendaRepository.findAll(pageable)
-                        .map(VotingAgendaResponse::fromEntity)
-        );
+    public Page<VotingAgendaResult> getAllAgendas(Pageable pageable) {
+        return votingAgendaRepository.findAll(pageable)
+                .map(VotingAgendaResult::fromEntity);
     }
 
     @Transactional
-    public VotingAgendaResponse updateAgenda(UUID id, UpdateVotingAgendaRequest request) {
+    public VotingAgendaResult updateAgenda(UUID id, UpdateVotingAgendaCommand command) {
         VotingAgenda agenda = findAgendaById(id);
 
         validateNoVotingSessions(id);
 
-        agenda.setTitle(request.title().trim());
-        agenda.setDescription(request.description());
+        agenda.setTitle(command.title().trim());
+        agenda.setDescription(command.description());
         agenda.setUpdatedAt(Instant.now());
 
-        return VotingAgendaResponse.fromEntity(votingAgendaRepository.save(agenda));
+        return VotingAgendaResult.fromEntity(votingAgendaRepository.save(agenda));
     }
 
     @Transactional

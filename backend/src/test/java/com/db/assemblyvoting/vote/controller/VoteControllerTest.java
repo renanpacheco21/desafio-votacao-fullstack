@@ -1,12 +1,14 @@
 package com.db.assemblyvoting.vote.controller;
 
+import com.db.assemblyvoting.api.v1.vote.controller.VoteController;
+import com.db.assemblyvoting.api.v1.vote.dto.CastVoteRequest;
 import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.common.utils.TestDataFactory;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
-import com.db.assemblyvoting.vote.dto.CastVoteRequest;
-import com.db.assemblyvoting.vote.dto.VoteResponse;
-import com.db.assemblyvoting.vote.dto.VotingResultResponse;
+import com.db.assemblyvoting.vote.application.command.CastVoteCommand;
+import com.db.assemblyvoting.vote.application.result.VoteResult;
+import com.db.assemblyvoting.vote.application.result.VotingResultSummary;
 import com.db.assemblyvoting.vote.enums.VoteChoice;
 import com.db.assemblyvoting.vote.enums.VotingResult;
 import com.db.assemblyvoting.vote.service.VoteService;
@@ -22,6 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -49,20 +52,21 @@ class VoteControllerTest {
         var sessionId = UUID.randomUUID();
         var associateId = UUID.randomUUID();
         var cpf = TestDataFactory.generateValidCpf();
+        var createdAt = Instant.now();
 
         var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
-        var response = new VoteResponse(
+        var result = new VoteResult(
                 UUID.randomUUID(),
                 agendaId,
                 sessionId,
                 associateId,
                 VoteChoice.YES,
-                Instant.now()
+                createdAt
         );
 
-        when(voteService.castVote(eq(agendaId), eq(sessionId), any(CastVoteRequest.class)))
-                .thenReturn(response);
+        when(voteService.castVote(eq(agendaId), eq(sessionId), any(CastVoteCommand.class)))
+                .thenReturn(result);
 
         mockMvc.perform(post(
                         "/api/v1/agendas/{agendaId}/sessions/{sessionId}/votes",
@@ -77,7 +81,14 @@ class VoteControllerTest {
                 .andExpect(jsonPath("$.associateId").value(associateId.toString()))
                 .andExpect(jsonPath("$.choice").value("YES"));
 
-        verify(voteService).castVote(eq(agendaId), eq(sessionId), any(CastVoteRequest.class));
+        var commandCaptor = org.mockito.ArgumentCaptor.forClass(CastVoteCommand.class);
+
+        verify(voteService).castVote(eq(agendaId), eq(sessionId), commandCaptor.capture());
+
+        var command = commandCaptor.getValue();
+
+        assertThat(command.cpf()).isEqualTo(cpf);
+        assertThat(command.choice()).isEqualTo(VoteChoice.YES);
     }
 
     @Test
@@ -133,7 +144,7 @@ class VoteControllerTest {
     void shouldReturnVotingResultSuccessfully() throws Exception {
         var agendaId = UUID.randomUUID();
 
-        var response = new VotingResultResponse(
+        var summary = new VotingResultSummary(
                 agendaId,
                 8L,
                 3L,
@@ -142,7 +153,7 @@ class VoteControllerTest {
         );
 
         when(voteService.getVotingResult(agendaId))
-                .thenReturn(response);
+                .thenReturn(summary);
 
         mockMvc.perform(get("/api/v1/agendas/{agendaId}/result", agendaId))
                 .andExpect(status().isOk())
@@ -160,7 +171,7 @@ class VoteControllerTest {
     void shouldReturnRejectedResultSuccessfully() throws Exception {
         var agendaId = UUID.randomUUID();
 
-        var response = new VotingResultResponse(
+        var summary = new VotingResultSummary(
                 agendaId,
                 2L,
                 7L,
@@ -169,7 +180,7 @@ class VoteControllerTest {
         );
 
         when(voteService.getVotingResult(agendaId))
-                .thenReturn(response);
+                .thenReturn(summary);
 
         mockMvc.perform(get("/api/v1/agendas/{agendaId}/result", agendaId))
                 .andExpect(status().isOk())
@@ -182,7 +193,7 @@ class VoteControllerTest {
     void shouldReturnTieResultSuccessfully() throws Exception {
         var agendaId = UUID.randomUUID();
 
-        var response = new VotingResultResponse(
+        var summary = new VotingResultSummary(
                 agendaId,
                 5L,
                 5L,
@@ -191,7 +202,7 @@ class VoteControllerTest {
         );
 
         when(voteService.getVotingResult(agendaId))
-                .thenReturn(response);
+                .thenReturn(summary);
 
         mockMvc.perform(get("/api/v1/agendas/{agendaId}/result", agendaId))
                 .andExpect(status().isOk())
@@ -222,7 +233,7 @@ class VoteControllerTest {
 
         var request = new CastVoteRequest(cpf, VoteChoice.YES);
 
-        when(voteService.castVote(eq(agendaId), eq(sessionId), any(CastVoteRequest.class)))
+        when(voteService.castVote(eq(agendaId), eq(sessionId), any(CastVoteCommand.class)))
                 .thenThrow(new ResourceConflictException(ErrorMessages.ASSOCIATE_ALREADY_VOTED));
 
         mockMvc.perform(post(
@@ -234,6 +245,6 @@ class VoteControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict());
 
-        verify(voteService).castVote(eq(agendaId), eq(sessionId), any(CastVoteRequest.class));
+        verify(voteService).castVote(eq(agendaId), eq(sessionId), any(CastVoteCommand.class));
     }
 }

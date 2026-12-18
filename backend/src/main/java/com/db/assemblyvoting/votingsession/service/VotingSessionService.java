@@ -4,8 +4,8 @@ import com.db.assemblyvoting.common.constants.ErrorMessages;
 import com.db.assemblyvoting.exception.ResourceConflictException;
 import com.db.assemblyvoting.exception.ResourceNotFoundException;
 import com.db.assemblyvoting.votingagenda.repository.VotingAgendaRepository;
-import com.db.assemblyvoting.votingsession.dto.OpenVotingSessionRequest;
-import com.db.assemblyvoting.votingsession.dto.VotingSessionResponse;
+import com.db.assemblyvoting.votingsession.application.command.OpenVotingSessionCommand;
+import com.db.assemblyvoting.votingsession.application.result.VotingSessionResult;
 import com.db.assemblyvoting.votingsession.enums.VotingSessionStatus;
 import com.db.assemblyvoting.votingsession.model.VotingSession;
 import com.db.assemblyvoting.votingsession.repository.VotingSessionRepository;
@@ -29,7 +29,7 @@ public class VotingSessionService {
     private final VotingAgendaRepository votingAgendaRepository;
 
     @Transactional
-    public VotingSessionResponse openVotingSession(UUID agendaId, OpenVotingSessionRequest request) {
+    public VotingSessionResult openVotingSession(UUID agendaId, OpenVotingSessionCommand command) {
         var agenda = votingAgendaRepository.findById(agendaId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
 
@@ -37,7 +37,7 @@ public class VotingSessionService {
             throw new ResourceConflictException(ErrorMessages.VOTING_SESSION_ALREADY_OPEN);
         }
 
-        var durationInMinutes = request.durationInMinutes() != null ? request.durationInMinutes() : 1;
+        var durationInMinutes = command.durationInMinutes() != null ? command.durationInMinutes() : 1;
 
         var now = Instant.now();
 
@@ -50,9 +50,8 @@ public class VotingSessionService {
         session.setCreatedAt(now);
 
         try {
-            return VotingSessionResponse.fromEntity(
-                    votingSessionRepository.saveAndFlush(session)
-            );
+            var savedSession = votingSessionRepository.saveAndFlush(session);
+            return VotingSessionResult.fromEntity(savedSession);
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "uq_voting_sessions_one_open_per_agenda")) {
                 throw new ResourceConflictException(ErrorMessages.VOTING_SESSION_ALREADY_OPEN);
@@ -63,22 +62,22 @@ public class VotingSessionService {
     }
 
     @Transactional(readOnly = true)
-    public VotingSessionResponse getVotingSession(UUID agendaId, UUID sessionId) {
-        return VotingSessionResponse.fromEntity(
+    public VotingSessionResult getVotingSession(UUID agendaId, UUID sessionId) {
+        return VotingSessionResult.fromEntity(
                 votingSessionRepository.findByIdAndAgendaId(sessionId, agendaId)
                         .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_SESSION_NOT_FOUND))
         );
     }
 
     @Transactional(readOnly = true)
-    public List<VotingSessionResponse> getVotingSessionHistory(UUID agendaId) {
+    public List<VotingSessionResult> getVotingSessionHistory(UUID agendaId) {
         votingAgendaRepository.findById(agendaId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.VOTING_AGENDA_NOT_FOUND));
 
         return votingSessionRepository
                 .findAllByAgendaIdOrderByCreatedAtDesc(agendaId)
                 .stream()
-                .map(VotingSessionResponse::fromEntity)
+                .map(VotingSessionResult::fromEntity)
                 .toList();
     }
 }

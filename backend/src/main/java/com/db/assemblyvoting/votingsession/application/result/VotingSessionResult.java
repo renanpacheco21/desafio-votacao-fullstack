@@ -1,4 +1,4 @@
-package com.db.assemblyvoting.votingsession.dto;
+package com.db.assemblyvoting.votingsession.application.result;
 
 import com.db.assemblyvoting.votingsession.enums.VotingSessionStatus;
 import com.db.assemblyvoting.votingsession.model.VotingSession;
@@ -6,7 +6,7 @@ import com.db.assemblyvoting.votingsession.model.VotingSession;
 import java.time.Instant;
 import java.util.UUID;
 
-public record VotingSessionResponse(
+public record VotingSessionResult(
         UUID id,
         UUID agendaId,
         Instant startsAt,
@@ -15,8 +15,8 @@ public record VotingSessionResponse(
         Instant createdAt
 ) {
 
-    public static VotingSessionResponse fromEntity(VotingSession session) {
-        return new VotingSessionResponse(
+    public static VotingSessionResult fromEntity(VotingSession session) {
+        return new VotingSessionResult(
                 session.getId(),
                 session.getAgenda().getId(),
                 session.getStartsAt(),
